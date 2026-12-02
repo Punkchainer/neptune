@@ -28,7 +28,7 @@
       ['Entra al panel', 'Abre <code>http://IP-DE-TU-VPS:8080</code> y usa la contraseña que te mostró el instalador.'],
       ['Conecta la Plataforma', 'En <b>Conexión</b> copia tu código de conexión y pégalo en la Plataforma, en <b>Configuración › Webhooks › Kit de Desarrollo</b>.'],
       ['Configura la estrategia', 'En <b>Estrategia</b> elige grados, tamaño, TPs, break-even y límites. Guarda.'],
-      ['Prueba el flujo', 'En <b>Conexión › Probar el flujo</b> lanza un setup de prueba en BTC y míralo en la Mesa.'],
+      ['Prueba el flujo', 'En <b>Conexión › Probar el flujo</b> lanza un setup de prueba en BTC y míralo en <b>Inicio</b>.'],
       ['Cuando estés listo, modo real', 'Guarda tus claves de Bitunix, pulsa <b>Probar conexión</b> y después <b>Pasar a real</b> escribiendo ACEPTO.'],
     ]));
 
@@ -91,7 +91,7 @@
       <div><span>6</span><b>Cerrada</b><p>Objetivo, stop o cierre de la estrategia.</p></div>
     </div>
     <h4>La orden limit pendiente se cancela si…</h4>
-    <ul class="h-list"><li>no se llena en el tiempo configurado (<b>Limit sin llenar · cancelar tras</b>, 30 min por defecto);</li><li>la estrategia cierra el setup antes de que se llene;</li><li>en simulación, el precio toca el stop antes de llegar a la entrada;</li><li>la cancelas tú desde la Mesa.</li></ul>
+    <ul class="h-list"><li>no se llena en el tiempo configurado (<b>Limit sin llenar · cancelar tras</b>, 30 min por defecto);</li><li>la estrategia cierra el setup antes de que se llene;</li><li>en simulación, el precio toca el stop antes de llegar a la entrada;</li><li>la cancelas tú desde Inicio.</li></ul>
     <p>Neptune revisa precios y órdenes cada <b>3 segundos</b>.</p>`);
 
   add('Estrategia', 'filtros', 'Qué setups abre',
@@ -150,7 +150,7 @@
     ]));
 
   // ------------------------------------------------------------------ Panel
-  add('Panel', 'mesa', 'La Mesa',
+  add('Panel', 'inicio', 'Inicio',
     'Tu resumen en vivo.',
     table(['Bloque', 'Qué muestra'], [
       ['Resultado', 'USDT ganados o perdidos en operaciones cerradas, en simulación o en real.'],
@@ -303,7 +303,7 @@ docker compose up -d`, 'bash')}
       ['«el setup llegó tarde»', 'El aviso tenía más segundos que <b>Aviso caducado tras</b>. Revisa la hora del VPS (<code>timedatectl</code>) o sube el límite.'],
       ['«el tamaño es menor que el mínimo de Bitunix»', 'Sube el margen por operación o el riesgo %. Cada par tiene un tamaño mínimo.'],
       ['«el precio ya está fuera del setup»', 'Cuando llegó el aviso, el precio ya había pasado el stop o el objetivo. Es normal en mercados muy rápidos.'],
-      ['La limit no se llena', 'El precio no volvió a la entrada. Se cancelará al pasar el tiempo configurado. Puedes cancelarla antes desde la Mesa.'],
+      ['La limit no se llena', 'El precio no volvió a la entrada. Se cancelará al pasar el tiempo configurado. Puedes cancelarla antes desde Inicio.'],
       ['Bitunix rechaza las órdenes', 'Revisa que la API key tiene permiso de futuros, que la IP del VPS está permitida, que la cuenta está en modo one-way y que tienes saldo disponible. <b>Probar conexión</b> te dice si la clave funciona.'],
       ['Olvidé la contraseña del panel', 'Si nunca la cambiaste desde el panel: <code>grep DASHBOARD_PASSWORD /opt/neptune/.env</code>. Si la cambiaste, vuelve a la del .env con <code>cd /opt/neptune && docker compose exec neptune node src/password.mjs reset && docker compose restart</code>.'],
     ].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`);

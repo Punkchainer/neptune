@@ -23,6 +23,28 @@ async function api(method, path, body) {
   if (!r.ok) throw new Error(d.error || 'Error');
   return d;
 }
+// The panel is usually opened over plain http://IP:8080, where browsers hide
+// navigator.clipboard (it needs HTTPS or localhost): fall back to a selected textarea.
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return toast('Copiado');
+    }
+  } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  toast(ok ? 'Copiado' : 'No se pudo copiar: selecciona el texto y cópialo a mano', !ok);
+}
+
 function toast(text, err = false) {
   const t = $('#toast');
   t.textContent = text;
@@ -106,7 +128,7 @@ function panel() {
   const hook = lastHook();
 
   return `
-  <div class="page-head"><h1>Mesa de ejecución <span class="live-badge"><span class="dot live"></span>${S.settings.enabled ? 'En vivo' : 'En pausa'}</span></h1>
+  <div class="page-head"><h1>Kit de Desarrollo <span class="live-badge"><span class="dot live"></span>${S.settings.enabled ? 'En vivo' : 'En pausa'}</span></h1>
     <p>Cada setup de la Estrategia 3K entra con <b>una orden limit</b> en su precio, una sola vez. <span class="mut">TPs parciales, break-even y stop gestionados en Bitunix.</span></p></div>
   ${!S.secrets.paSecret ? `<div class="notice">Falta conectar el webhook: en 03 Conexión pega tu clave whsec_…</div>` : ''}
   ${!S.settings.enabled ? `<div class="notice">Neptune está en pausa: registra los setups pero no abre operaciones.</div>` : ''}
@@ -364,7 +386,7 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('button');
   if (!el) return;
   try {
-    if (el.dataset.copyCode !== undefined) { await navigator.clipboard.writeText(el.closest('.h-code').querySelector('code').textContent); return toast('Copiado'); }
+    if (el.dataset.copyCode !== undefined) return copyText(el.closest('.h-code').querySelector('code').textContent);
     if (el.dataset.v) { $('#menu').hidden = true; view = el.dataset.v; draft = view === 'ajustes' ? structuredClone(S.settings) : draft; scrollTo(0, 0); return rerender(); }
     if (el.dataset.tg) { setPath(draft, el.dataset.tg, !getPath(draft, el.dataset.tg)); return rerender(); }
     if (el.dataset.chip) {
@@ -378,7 +400,7 @@ document.addEventListener('click', async (e) => {
     if (el.id === 'save') { S = await api('PUT', '/api/settings', draft); draft = structuredClone(S.settings); toast('Estrategia guardada'); return rerender(); }
     if (el.id === 'discard') { draft = structuredClone(S.settings); return rerender(); }
     if (el.id === 'reset') { if (!confirm('¿Volver a los valores por defecto?')) return; S = await api('POST', '/api/settings/reset'); draft = structuredClone(S.settings); return rerender(); }
-    if (el.dataset.copy) { await navigator.clipboard.writeText(el.dataset.copy); return toast('Copiado'); }
+    if (el.dataset.copy) return copyText(el.dataset.copy);
     if (el.id === 'rotateHook') {
       if (!confirm('El código actual dejará de valer y tendrás que pegarlo otra vez en la Plataforma. ¿Seguir?')) return;
       S = await api('POST', '/api/secrets/rotate'); toast('Código nuevo listo'); return rerender();

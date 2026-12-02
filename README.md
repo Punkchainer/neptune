@@ -150,7 +150,7 @@ La Plataforma envía un aviso de prueba y, en unos segundos, Neptune pasa a **Co
 ### Paso 7 · Configura tu estrategia y prueba
 
 1. En **Estrategia** elige grados, tamaño, take profits, break-even y límites. Pulsa **Guardar**.
-2. En **Conexión › Probar el flujo** pulsa **Lanzar setup de prueba**: verás una operación simulada en BTC en la **Mesa**, con tus TPs y tu break-even.
+2. En **Conexión › Probar el flujo** pulsa **Lanzar setup de prueba**: verás una operación simulada en BTC en **Inicio**, con tus TPs y tu break-even.
 3. Deja Neptune en simulación unos días y mira cómo se comporta con setups reales.
 
 Toda la configuración está explicada en **Ayuda**, dentro del panel.
