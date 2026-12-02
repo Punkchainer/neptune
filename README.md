@@ -140,7 +140,7 @@ Lo primero, cambia la contraseña: avatar (abajo a la izquierda) › **Cambiar c
 ### Paso 6 · Conecta la Plataforma
 
 1. En Neptune, ve a **Conexión** y pulsa **Copiar** en el **código de conexión** (empieza por `NEP-`).
-2. En la Plataforma, ve a **Configuración › Webhooks** y pulsa **Conectar Neptune**.
+2. En la Plataforma, ve a **Configuración › Webhooks** y pulsa **Kit de Desarrollo**.
 3. Pega el código y pulsa **Conectar**.
 
 La Plataforma envía un aviso de prueba y, en unos segundos, Neptune pasa a **Conectada**. Desde ese momento los setups de la Estrategia 3K llegan solos.
@@ -250,7 +250,7 @@ Si tienes un dominio, puedes poner Neptune detrás de HTTPS con [Caddy](https://
    ```
 
 4. `sudo systemctl reload caddy`
-5. Entra por `https://neptune.tudominio.com`, copia el código de conexión de nuevo y vuelve a pulsar **Conectar Neptune** en la Plataforma: así los avisos llegarán por HTTPS.
+5. Entra por `https://neptune.tudominio.com`, copia el código de conexión de nuevo y vuelve a pulsar **Kit de Desarrollo** en la Plataforma: así los avisos llegarán por HTTPS.
 
 ---
 

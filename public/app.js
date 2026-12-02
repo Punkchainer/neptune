@@ -281,7 +281,7 @@ function conexion() {
         </div>
         <ol class="pair-steps">
           <li>Copia tu código de conexión.</li>
-          <li>En la Plataforma: <b>Configuración › Webhooks › Conectar Neptune</b>, pégalo y pulsa Conectar.</li>
+          <li>En la Plataforma: <b>Configuración › Webhooks › Kit de Desarrollo</b>, pégalo y pulsa Conectar.</li>
         </ol>
         <div class="field"><label>Código de conexión</label><div class="copy"><input class="input mono" readonly value="${esc(code)}" /><button class="btn pri" data-copy="${esc(code)}">Copiar</button></div></div>
         ${localHost ? `<p class="hint warn-t" style="margin:6px 0 0">Estás entrando por ${esc(location.host)}. Abre el panel con la IP pública de tu VPS para que el código lleve la dirección correcta.</p>` : ''}

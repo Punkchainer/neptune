@@ -26,7 +26,7 @@
     steps([
       ['Instala Neptune en tu VPS', `Un comando instala Docker si falta, descarga Neptune y lo arranca. Ver <a href="#h-instalacion">Instalación</a>.`],
       ['Entra al panel', 'Abre <code>http://IP-DE-TU-VPS:8080</code> y usa la contraseña que te mostró el instalador.'],
-      ['Conecta la Plataforma', 'En <b>Conexión</b> copia tu código de conexión y pégalo en la Plataforma, en <b>Configuración › Webhooks › Conectar Neptune</b>.'],
+      ['Conecta la Plataforma', 'En <b>Conexión</b> copia tu código de conexión y pégalo en la Plataforma, en <b>Configuración › Webhooks › Kit de Desarrollo</b>.'],
       ['Configura la estrategia', 'En <b>Estrategia</b> elige grados, tamaño, TPs, break-even y límites. Guarda.'],
       ['Prueba el flujo', 'En <b>Conexión › Probar el flujo</b> lanza un setup de prueba en BTC y míralo en la Mesa.'],
       ['Cuando estés listo, modo real', 'Guarda tus claves de Bitunix, pulsa <b>Probar conexión</b> y después <b>Pasar a real</b> escribiendo ACEPTO.'],
@@ -48,7 +48,7 @@
     `<p>El proveedor de Neptune es la <b>Plataforma</b>, con su <b>Estrategia 3K</b>. Cada vez que la estrategia abre o cierra un setup, la Plataforma envía un aviso firmado a tu Neptune.</p>
     ${steps([
       ['Copia tu código', 'En <b>Conexión</b>, pulsa <b>Copiar</b> en el código de conexión (empieza por <code>NEP-</code>).'],
-      ['Pégalo en la Plataforma', 'En <b>Configuración › Webhooks</b>, pulsa <b>Conectar Neptune</b>, pega el código y pulsa <b>Conectar</b>.'],
+      ['Pégalo en la Plataforma', 'En <b>Configuración › Webhooks</b>, pulsa <b>Kit de Desarrollo</b>, pega el código y pulsa <b>Conectar</b>.'],
       ['Listo', 'La Plataforma envía un aviso de prueba y Neptune pasa a <b>Conectada</b>. Los setups de la Estrategia 3K llegarán solos.'],
     ])}
     ${note('info', 'Qué lleva el código', 'La dirección de tu Neptune y su clave de firma, que Neptune crea solo. Con ella comprueba que cada aviso viene de la Plataforma: nadie puede abrir operaciones enviando avisos falsos a tu IP. No compartas el código; si lo has hecho, pulsa <b>Generar uno nuevo</b> y conéctalo otra vez.')}
@@ -299,7 +299,7 @@ docker compose up -d`, 'bash')}
     `<div class="h-faq">${[
       ['No llega ningún aviso', 'Comprueba que el puerto 8080 está abierto (ufw y firewall del proveedor del VPS), que la URL del webhook en tu proveedor es exactamente la de Conexión y que la Estrategia 3K está marcada. Prueba desde fuera: <code>curl http://IP:8080/health</code>.'],
       ['«No pude llegar a tu Neptune»', 'La Plataforma no alcanza tu VPS: abre el puerto 8080 (ufw y firewall del proveedor del VPS) y comprueba que copiaste el código con el panel abierto por la IP pública.'],
-      ['Dejaron de llegar avisos (401)', 'Generaste un código nuevo: el anterior ya no vale. Pégalo otra vez en Conectar Neptune.'],
+      ['Dejaron de llegar avisos (401)', 'Generaste un código nuevo: el anterior ya no vale. Pégalo otra vez en Kit de Desarrollo.'],
       ['«el setup llegó tarde»', 'El aviso tenía más segundos que <b>Aviso caducado tras</b>. Revisa la hora del VPS (<code>timedatectl</code>) o sube el límite.'],
       ['«el tamaño es menor que el mínimo de Bitunix»', 'Sube el margen por operación o el riesgo %. Cada par tiene un tamaño mínimo.'],
       ['«el precio ya está fuera del setup»', 'Cuando llegó el aviso, el precio ya había pasado el stop o el objetivo. Es normal en mercados muy rápidos.'],

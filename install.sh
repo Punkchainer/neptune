@@ -49,7 +49,7 @@ cat <<MSG
   Contraseña:  $PASS
 
   1. Entra al panel y, en Conexión, copia tu código de conexión (NEP-…).
-  2. En la Plataforma › Configuración › Webhooks pulsa «Conectar Neptune»
+  2. En la Plataforma › Configuración › Webhooks pulsa «Kit de Desarrollo»
      y pégalo.
   3. Ajusta tu estrategia (TPs, break-even, tamaño) y mira cómo opera.
 
