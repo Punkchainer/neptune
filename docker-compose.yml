@@ -1,0 +1,15 @@
+services:
+  neptune:
+    build: .
+    container_name: neptune
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside the container Neptune always listens on 8080; PORT in .env is the public one.
+      PORT: "8080"
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - neptune-data:/data
+volumes:
+  neptune-data:

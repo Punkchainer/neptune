@@ -1,0 +1,14 @@
+{
+  "name": "neptune",
+  "version": "1.0.0",
+  "description": "Neptune: bot open source para la Estrategia 3K: recibe el webhook de Price Action AI y opera en Bitunix (simulación o real) con TPs parciales, break-even y panel web.",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/server.mjs",
+  "scripts": {
+    "start": "node src/server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#000000" />
+  <title>Neptune</title>
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="stylesheet" href="/app.css" />
+  <script>try { if (sessionStorage.getItem('neptune-boot')) document.documentElement.classList.add('booting'); } catch {}</script>
+  <style>.booting #boot { display: flex; } #boot { display: none; }</style>
+</head>
+<body class="app">
+  <aside class="rail">
+    <a class="rail-logo" href="/" aria-label="Neptune"><span class="mark"></span></a>
+    <nav id="nav" class="rail-nav">
+      <button class="on" data-v="panel" data-label="Mesa" aria-label="Mesa">
+        <svg viewBox="0 0 24 24"><path d="M4 19V9m5.3 10V5m5.4 14v-7M20 19V8"/></svg><span>Mesa</span></button>
+      <button data-v="ajustes" data-label="Estrategia" aria-label="Estrategia">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h4m4 0h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Estrategia</span></button>
+      <button data-v="conexion" data-label="Conexión" aria-label="Conexión">
+        <svg viewBox="0 0 24 24"><path d="M9 15l6-6M10.5 6.5l1.3-1.3a4 4 0 0 1 5.7 5.7l-1.3 1.3M13.5 17.5l-1.3 1.3a4 4 0 0 1-5.7-5.7l1.3-1.3"/></svg><span>Conexión</span></button>
+      <button data-v="registro" data-label="Registro" aria-label="Registro">
+        <svg viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15H6V5a1 1 0 0 1 1-1Zm2 5h6m-6 4h6m-6 4h3"/></svg><span>Registro</span></button>
+      <button data-v="ayuda" data-label="Ayuda" aria-label="Ayuda">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg><span>Ayuda</span></button>
+    </nav>
+    <span class="grow"></span>
+    <button class="avatar rail-os" data-menu aria-label="Cuenta">N</button>
+    <div class="menu" id="menu" hidden>
+      <div class="menu-head"><span class="mark"></span><div><b>Neptune</b><span>Kit de desarrollo · v<span id="ver">1.0</span></span></div></div>
+      <button class="menu-item" data-v="ayuda">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg>Ayuda y documentación</button>
+      <button class="menu-item" id="pwOpen">
+        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Cambiar contraseña</button>
+      <button class="menu-item danger" id="logoutMenu">
+        <svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>Salir</button>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div class="shell">
+        <div class="page-title"><b>Neptune</b><span class="chip-os">Kit de desarrollo</span></div>
+        <span class="grow"></span>
+        <div class="stat-chips">
+          <span class="sc hide-sm" id="hook"><span class="dot off"></span>Webhook</span>
+          <span class="sc" id="mode"><span class="dot"></span><span class="lbl">—</span></span>
+          <button class="avatar top-avatar" data-menu aria-label="Cuenta">N</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell" id="view"></main>
+
+    <footer class="status">
+      <div class="shell" id="status"></div>
+    </footer>
+  </div>
+
+  <div class="modal" id="realModal">
+    <div class="panel lit">
+      <div class="ph"><b>Activar modo real</b><span class="rng">confirmación</span></div>
+      <div class="pb">
+        <p style="margin-top:0">Desde ahora las nuevas operaciones se abren en <b>tu cuenta de Bitunix con dinero real</b>. Puedes perder todo el margen que uses.</p>
+        <p class="mut">Neptune es software libre, sin garantías: tú decides y respondes de tus operaciones. Pruébalo antes en simulación y empieza con poco margen.</p>
+        <div class="field"><label>Escribe ACEPTO para confirmar</label><input class="input" id="realConfirm" autocomplete="off" /></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" data-close>Cancelar</button>
+          <button class="btn pri" id="realGo">Activar modo real</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="pwModal">
+    <div class="panel lit">
+      <div class="ph"><b>Cambiar contraseña</b><span class="rng">panel</span></div>
+      <div class="pb">
+        <div class="field"><label>Contraseña actual</label><input class="input" id="pwCur" type="password" autocomplete="current-password" /></div>
+        <div class="field"><label>Nueva contraseña · mínimo 8 caracteres</label><input class="input" id="pwNew" type="password" autocomplete="new-password" /></div>
+        <div class="field"><label>Repite la nueva</label><input class="input" id="pwRep" type="password" autocomplete="new-password" /></div>
+        <p class="mut" style="margin:0 0 14px">Se cerrará la sesión en los demás navegadores.</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" data-close>Cancelar</button>
+          <button class="btn pri" id="pwGo">Guardar contraseña</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="boot" id="boot">
+    <span class="glowpulse"><span class="mark shine"></span></span>
+    <div class="word">NEPTUNE</div>
+    <div class="track"><i style="width:100%;transition:none"></i></div>
+    <div class="cap">Listo</div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="/help.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
