@@ -1,4 +1,4 @@
-// Neptune · Centro de ayuda (Kit de desarrollo). Plain data + a renderer; app.js shows it
+// Neptune Client · Centro de ayuda. Plain data + a renderer; app.js shows it
 // in the "Ayuda" view. Everything here describes what the code really does.
 (() => {
   const code = (txt, lang = '') => `<div class="h-code"><div class="h-code-bar"><span>${lang}</span><button type="button" class="h-copy" data-copy-code>Copiar</button></div><pre><code>${txt.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre></div>`;
@@ -11,320 +11,205 @@
   const add = (group, id, title, lead, body) => S.push({ group, id, title, lead, body });
 
   // ------------------------------------------------------------------ Primeros pasos
-  add('Primeros pasos', 'que-es', 'Qué es Neptune',
-    'Un kit de desarrollo open source que ejecuta la Estrategia 3K en tu propio servidor.',
-    `<p>Neptune recibe cada setup de tu proveedor por un webhook firmado y lo convierte en <b>una sola operación</b> en Bitunix: una orden limit en el precio de entrada, con su stop y su objetivo, y la gestión que tú configures (TPs parciales, break-even, stop escalonado y límites de seguridad).</p>
+  add('Primeros pasos', 'que-es', 'Qué es Neptune Client',
+    'Ejecuta en tu propio servidor las señales de Price Action. No opera por su cuenta.',
+    `<p>Neptune Client recibe por un webhook firmado las señales de las estrategias (<b>NeptuneX Trail</b>, la <b>Estrategia 3K</b> y cualquier estrategia nueva que llegue con su nombre) y las ejecuta en <b>Bitunix</b>: la entrada, los take profits parciales, el break-even y el cierre.</p>
+    <p><b>Neptune no decide nada</b>: solo abre lo que manda Price Action (o lo que abras tú a mano). La estrategia decide. Tú eliges solo cinco cosas: el <b>% de la cuenta</b> por operación, el <b>apalancamiento</b>, el <b>stop loss</b>, el <b>take profit</b> y el <b>break-even</b>. Cada una puede seguir a la estrategia o usar tu propio %.</p>
     <div class="h-grid3">
-      <div class="h-card"><span class="h-ic">◎</span><b>Una orden por setup</b><p>Cada setup entra una vez. Los avisos repetidos o duplicados se ignoran.</p></div>
-      <div class="h-card"><span class="h-ic">◇</span><b>TPs parciales</b><p>Hasta 5 take profits, cada uno con su distancia en R y su % de cobro.</p></div>
-      <div class="h-card"><span class="h-ic">▣</span><b>Tu servidor, tus claves</b><p>Todo se guarda en tu VPS. Nada sale de él salvo las órdenes a Bitunix.</p></div>
-    </div>
-    ${note('info', 'Simulación por defecto', 'Neptune arranca en <b>simulación</b>: opera en papel con los precios reales de Bitunix y sin dinero. El modo real se activa a mano y pide confirmación.')}`);
+      <div class="h-card"><b>Tu VPS, tus claves</b><p>Las claves de Bitunix nunca salen de tu servidor.</p></div>
+      <div class="h-card"><b>Simulación primero</b><p>Arranca en papel con precios reales y sin dinero.</p></div>
+      <div class="h-card"><b>Avisos</b><p>Un mensaje de Telegram al abrir, cerrar o pasar a break-even.</p></div>
+    </div>`);
 
-  add('Primeros pasos', 'inicio-rapido', 'Inicio rápido',
-    'De cero a tu primer setup en unos minutos.',
-    steps([
-      ['Instala Neptune en tu VPS', `Un comando instala Docker si falta, descarga Neptune y lo arranca. Ver <a href="#h-instalacion">Instalación</a>.`],
-      ['Entra al panel', 'Abre <code>http://IP-DE-TU-VPS:8080</code> y usa la contraseña que te mostró el instalador.'],
-      ['Conecta la Plataforma', 'En <b>Conexión</b> copia tu código de conexión y pégalo en la Plataforma, en <b>Configuración › Webhooks › Kit de Desarrollo</b>.'],
-      ['Configura la estrategia', 'En <b>Estrategia</b> elige grados, tamaño, TPs, break-even y límites. Guarda.'],
-      ['Prueba el flujo', 'En <b>Conexión › Probar el flujo</b> lanza un setup de prueba en BTC y míralo en <b>Inicio</b>.'],
-      ['Cuando estés listo, modo real', 'Guarda tus claves de Bitunix, pulsa <b>Probar conexión</b> y después <b>Pasar a real</b> escribiendo ACEPTO.'],
-    ]));
-
-  add('Primeros pasos', 'instalacion', 'Instalación',
-    'Ubuntu o Debian con acceso root. 1 GB de RAM es suficiente.',
+  add('Primeros pasos', 'instalar', 'Instalación',
+    'Un VPS con Ubuntu 22.04 / 24.04 o Debian 12, 1 GB de RAM. Unos 10 minutos.',
     `${code('curl -fsSL https://raw.githubusercontent.com/Punkchainer/neptune/main/install.sh | sudo bash', 'bash')}
-    <p>El instalador:</p>
-    <ul class="h-list"><li>instala Docker si no está;</li><li>descarga Neptune en ${kbd('/opt/neptune')};</li><li>genera una contraseña del panel y la guarda en ${kbd('/opt/neptune/.env')};</li><li>arranca el contenedor ${kbd('neptune')} y abre el puerto 8080 en ufw si está activo;</li><li>te muestra la URL del panel, la contraseña y la URL del webhook.</li></ul>
-    ${note('warn', 'Firewall del proveedor del VPS', 'Si tu proveedor de VPS tiene un firewall propio (panel web), abre allí también el puerto <b>8080/TCP</b>. Si no, los webhooks no llegarán.')}
-    <h4>Sin Docker</h4>
-    ${code('git clone https://github.com/Punkchainer/neptune && cd neptune\nDASHBOARD_PASSWORD=tu-clave PORT=8080 node src/server.mjs', 'bash')}
-    <p class="h-muted">Necesita Node 20 o superior. Neptune no tiene dependencias externas.</p>`);
+    <p>El instalador pone Docker, descarga Neptune Client en ${kbd('/opt/neptune')}, crea una contraseña para el panel y lo arranca en <b>simulación</b>. Al terminar te muestra la dirección del panel y la contraseña.</p>
+    ${note('info', 'Abre el puerto', 'Abre el puerto 8080 en el firewall de tu proveedor de VPS para que lleguen las señales.')}
+    <p class="h-muted">Sin Docker:</p>
+    ${code('git clone https://github.com/Punkchainer/neptune && cd neptune\nDASHBOARD_PASSWORD=tu-clave PORT=8080 node src/server.mjs', 'bash')}`);
 
-  // ------------------------------------------------------------------ Conexión
-  add('Conexión', 'proveedor', 'Proveedor de setups',
-    'De dónde salen los setups que opera Neptune.',
-    `<p>El proveedor de Neptune es la <b>Plataforma</b>, con su <b>Estrategia 3K</b>. Cada vez que la estrategia abre o cierra un setup, la Plataforma envía un aviso firmado a tu Neptune.</p>
-    ${steps([
-      ['Copia tu código', 'En <b>Conexión</b>, pulsa <b>Copiar</b> en el código de conexión (empieza por <code>NEP-</code>).'],
-      ['Pégalo en la Plataforma', 'En <b>Configuración › Webhooks</b>, pulsa <b>Kit de Desarrollo</b>, pega el código y pulsa <b>Conectar</b>.'],
-      ['Listo', 'La Plataforma envía un aviso de prueba y Neptune pasa a <b>Conectada</b>. Los setups de la Estrategia 3K llegarán solos.'],
-    ])}
-    ${note('info', 'Qué lleva el código', 'La dirección de tu Neptune y su clave de firma, que Neptune crea solo. Con ella comprueba que cada aviso viene de la Plataforma: nadie puede abrir operaciones enviando avisos falsos a tu IP. No compartas el código; si lo has hecho, pulsa <b>Generar uno nuevo</b> y conéctalo otra vez.')}
-    ${note('warn', 'Abre el panel con tu IP pública', 'El código usa la dirección con la que abres el panel. Entra con <code>http://IP-DE-TU-VPS:8080</code>, no con localhost ni un túnel.')}
-    <p class="h-muted">Necesita el plan Pro de la Plataforma, porque la Estrategia 3K es Pro.</p>`);
+  add('Primeros pasos', 'conectar', 'Conectar las señales',
+    'Un código une tu Neptune Client con la Plataforma.',
+    steps([
+      ['Copia el código', 'En <b>Conexión</b>, copia tu código de conexión (NEP-…). Abre el panel con la IP pública de tu VPS para que el código lleve la dirección correcta.'],
+      ['Pégalo en la Plataforma', 'En <b>Configuración › Webhooks › Kit de Desarrollo</b>, pégalo y pulsa Conectar.'],
+      ['Prueba', 'En <b>Trading</b>, pulsa <b>Señal de prueba</b> (solo en simulación) y mira cómo entra y se gestiona.'],
+    ]));
 
-  add('Conexión', 'bitunix', 'Cuenta de Bitunix',
-    'Solo hace falta para el modo real.',
+  add('Primeros pasos', 'real', 'Pasar a real',
+    'Cuando la simulación te convenza.',
     `${steps([
-      ['Crea la API key', 'En Bitunix › API, crea una clave con permiso de <b>futuros / trading</b>.'],
-      ['Sin retiros', 'No actives el permiso de <b>retiro</b>. Neptune nunca lo necesita.'],
-      ['Limita por IP', 'Si puedes, restringe la clave a la IP pública de tu VPS.'],
-      ['Guarda y prueba', 'Pega la key y el secret en <b>Conexión › Cuenta de Bitunix</b>, pulsa <b>Guardar</b> y después <b>Probar conexión</b>: verás tu saldo disponible en USDT.'],
+      ['Crea la API key en Bitunix', 'Con permiso de futuros y <b>sin permiso de retiro</b>. Si puedes, limítala a la IP de tu VPS. La cuenta debe estar en modo one-way.'],
+      ['Guárdala', 'En <b>Conexión › Cuenta de Bitunix</b>, pega la key y el secret y pulsa <b>Probar conexión</b>.'],
+      ['Activa el modo real', 'En <b>Conexión › Modo</b>, pulsa <b>Pasar a real</b> y escribe ACEPTO.'],
     ])}
-    ${note('warn', 'Modo de posición', 'Usa la cuenta de futuros en modo <b>one-way</b> (posición única). Neptune abre una sola posición por par.')}
-    <p class="h-muted">Las claves se guardan en tu servidor (archivo ${kbd('secrets.json')} con permisos 600). En el panel solo se ven enmascaradas.</p>`);
+    ${note('warn', 'Dinero real', 'Operar con apalancamiento puede hacerte perder todo el margen. Empieza con un % de la cuenta pequeño.')}`);
 
-  add('Conexión', 'modos', 'Simulación y modo real',
-    'Mismo motor, mismas reglas; cambia dónde se ejecutan las órdenes.',
-    `${table(['', 'Simulación', 'Real'], [
-      ['Precios', 'Mark price real de Bitunix', 'Mark price real de Bitunix'],
-      ['Órdenes', 'Simuladas por Neptune', 'En tu cuenta de Bitunix'],
-      ['Entrada', 'Se llena cuando el precio cruza la entrada', 'Orden limit GTC en el libro'],
-      ['Stop y objetivo', 'Vigilados por Neptune', 'Puestos en Bitunix con la orden'],
-      ['TPs parciales', 'Vigilados por Neptune', 'Órdenes limit reduce-only'],
-      ['Saldo', 'Saldo simulado (editable)', 'Tu saldo disponible'],
-    ])}
-    <p>Para activar el modo real hacen falta las claves de Bitunix y escribir <b>ACEPTO</b>. Cambiar de modo <b>no</b> toca las operaciones abiertas: cada una sigue en el modo en que se abrió.</p>
-    ${note('danger', 'Riesgo', 'Operar con apalancamiento puede hacerte perder todo el margen que uses. Prueba antes en simulación y empieza con poco margen.')}`);
-
-  // ------------------------------------------------------------------ Estrategia
-  add('Estrategia', 'ciclo', 'Ciclo de una operación',
-    'Qué pasa desde que llega un setup hasta que se cierra.',
-    `<div class="h-flow">
-      <div><span>1</span><b>Aviso</b><p>Llega el setup firmado.</p></div><i>→</i>
-      <div><span>2</span><b>Filtros</b><p>Grados, lados, monedas, cupo y límites.</p></div><i>→</i>
-      <div><span>3</span><b>Limit pendiente</b><p>Orden en el precio de entrada con stop y objetivo.</p></div><i>→</i>
-      <div><span>4</span><b>Abierta</b><p>Se llenó: se activan los TPs.</p></div><i>→</i>
-      <div><span>5</span><b>Gestión</b><p>TPs, break-even, stop escalonado.</p></div><i>→</i>
-      <div><span>6</span><b>Cerrada</b><p>Objetivo, stop o cierre de la estrategia.</p></div>
-    </div>
-    <h4>La orden limit pendiente se cancela si…</h4>
-    <ul class="h-list"><li>no se llena en el tiempo configurado (<b>Limit sin llenar · cancelar tras</b>, 30 min por defecto);</li><li>la estrategia cierra el setup antes de que se llene;</li><li>en simulación, el precio toca el stop antes de llegar a la entrada;</li><li>la cancelas tú desde Inicio.</li></ul>
-    <p>Neptune revisa precios y órdenes cada <b>3 segundos</b>.</p>`);
-
-  add('Estrategia', 'filtros', 'Qué setups abre',
-    'Cada setup pasa estos controles, en este orden. Si uno falla, se registra el motivo y no se abre.',
-    table(['Control', 'Qué comprueba'], [
-      ['No repetido', 'Ese setup no se recibió antes. Cada setup se ejecuta una sola vez, aunque el aviso llegue dos veces o Neptune se reinicie.'],
-      ['Neptune activo', 'El interruptor <b>Neptune activo</b> está encendido. En pausa, los avisos se registran pero no se opera.'],
-      ['Grado', 'El grado del setup está entre los elegidos (CONF+, CONF, ENTRADA, WATCH).'],
-      ['Lado', 'LONG o SHORT están permitidos.'],
-      ['Monedas', 'La moneda está en tu lista (si la usas) y no está excluida.'],
-      ['Cupo', 'Hay hueco: operaciones activas (abiertas + limits pendientes) por debajo del máximo.'],
-      ['Un par a la vez', 'No hay otra operación activa en el mismo par.'],
-      ['Pérdida del día', 'La suma de R de las operaciones cerradas hoy (día UTC) no llega al límite.'],
-      ['Aviso a tiempo', 'El setup no es más antiguo que <b>Aviso caducado tras</b> (180 s por defecto).'],
-      ['Niveles coherentes', 'LONG: stop &lt; entrada &lt; objetivo. SHORT: objetivo &lt; entrada &lt; stop.'],
-      ['Precio dentro', 'El precio actual no ha pasado ya el stop ni el objetivo.'],
-      ['Claves', 'En modo real, las claves de Bitunix están guardadas.'],
+  // ------------------------------------------------------------------ Piloto automático
+  add('Piloto automático', 'como-opera', 'Cómo sigue a las estrategias',
+    'Cada señal es una sola operación, nunca repetida.',
+    table(['Señal de la estrategia', 'Qué hace Neptune Client'], [
+      ['Entrada', 'Pone una orden <b>limit</b> en el precio de la estrategia (con un 0,1 % de margen para que entre en mercados rápidos), con su stop y, si lo hay, su objetivo final en Bitunix. Si no se llena en 15 minutos, se cancela.'],
+      ['TP parcial', 'Los TPs de la estrategia están puestos como órdenes limit reduce-only, cada uno con su % del tamaño. Si la estrategia cobra un TP y el tuyo aún no se llenó, lo cobra a mercado.'],
+      ['Break-even', 'Si tu break-even es el de la estrategia, mueve tu stop a <b>tu</b> entrada más un 0,05 % de comisiones. Si el precio ya pasó ese nivel, cierra a mercado.'],
+      ['Cierre', 'Cierra lo que quede a mercado (o cancela la entrada si aún no se llenó).'],
     ]));
 
-  add('Estrategia', 'tamano', 'Tamaño de la posición',
-    'Dos formas de calcularlo.',
-    `${table(['Modo', 'Fórmula', 'Ejemplo'], [
-      ['Margen fijo', 'cantidad = margen × apalancamiento ÷ entrada', '10 USDT × 10x ÷ 50 000 = 0,002 BTC'],
-      ['Riesgo %', 'cantidad = saldo × riesgo % ÷ |entrada − stop|', '1 000 × 1 % ÷ 250 = 0,04 BTC → si toca el stop pierdes 10 USDT'],
+  add('Piloto automático', 'estrategias', 'Estrategias',
+    'Neptune Client reconoce cada estrategia por el nombre que trae la señal.',
+    `${table(['Estrategia', 'Cómo opera'], [
+      ['NeptuneX Trail', 'Entradas por tendencia, ruptura y compresión. Cobra parciales (TP1 y TP2) y deja correr el resto con un trailing stop: el resto lo cierra la estrategia.'],
+      ['Estrategia 3K', 'Un stop y un objetivo por setup.'],
+      ['Nuevas', 'Si llega una señal con un nombre de estrategia que no conoce, la registra como <b>nueva</b> y la sigue con tus mismos ajustes.'],
     ])}
-    <ul class="h-list"><li>La cantidad se redondea hacia abajo a los decimales del par en Bitunix.</li><li>Si queda por debajo del mínimo del par, no se abre (el Registro lo dice: «sube el margen»).</li><li>El apalancamiento nunca supera el máximo del par.</li><li>En modo real, el riesgo % usa tu saldo disponible; en simulación, el saldo simulado.</li></ul>`);
+    <p>En <b>Piloto automático</b> ves las estrategias detectadas, cuántas señales envió cada una y cuándo llegó la última. En <b>Trading</b>, el resultado de cada una.</p>`);
 
-  add('Estrategia', 'take-profits', 'Take profits parciales',
-    'Hasta 5 TPs. Cada uno se mide en R y cobra un % de la posición.',
-    `<p><b>1R</b> es la distancia entre tu entrada y el stop. Un TP a 2R está al doble de esa distancia a favor. Cada TP cobra el <b>% de la posición original</b> que elijas; lo que no cobres en los TPs se cierra en el objetivo del setup.</p>
-    <h4>Ejemplo · LONG con entrada 100 y stop 98 (1R = 2)</h4>
-    ${table(['TP', 'Distancia', 'Precio', '% de cobro', 'Queda abierto'], [
-      ['TP1', '1R', '102', '50 %', '50 %'],
-      ['TP2', '2R', '104', '25 %', '25 %'],
-      ['Objetivo', '—', '106', 'resto', '0 %'],
-    ])}
-    <ul class="h-list"><li>Los TPs se ordenan de menor a mayor R.</li><li>La suma de % no puede pasar del 100 %.</li><li>Un TP que queda más allá del objetivo del setup se omite (lo cubre el objetivo).</li><li>Si un tramo queda por debajo del mínimo de Bitunix, o dejaría el resto por debajo del mínimo, ese TP se omite.</li><li>En real, cada TP es una orden limit <b>reduce-only</b> que se coloca cuando se llena la entrada.</li></ul>`);
-
-  add('Estrategia', 'proteger', 'Break-even y stop escalonado',
-    'Cómo se mueve el stop a medida que cobras.',
-    `${table(['Opción', 'Qué hace'], [
-      ['Stop a break-even', 'Después del TP que elijas (por defecto el TP1), el stop pasa a tu entrada más un pequeño margen para cubrir comisiones (0,05 % por defecto).'],
-      ['Stop escalonado', 'A partir del TP2, tras cada TP el stop sube al precio del TP anterior. Ej.: tras el TP2, el stop pasa al TP1.'],
-      ['Cerrar con la estrategia', 'Si la Estrategia 3K cierra el setup, Neptune cierra a mercado lo que quede. Si lo apagas, tu operación sigue con sus órdenes.'],
-    ])}
-    <p>El stop solo se mueve a favor, nunca hacia atrás.</p>
-    ${note('info', 'Doble protección en real', 'Neptune mueve el stop en Bitunix. Si Bitunix no aceptara el cambio, Neptune lo vigila igualmente y cierra a mercado si el precio vuelve a ese nivel.')}`);
-
-  add('Estrategia', 'limites', 'Límites de seguridad',
-    'Frenos para que un mal día no se convierta en uno peor.',
-    table(['Límite', 'Por defecto', 'Para qué sirve'], [
-      ['Máx. operaciones activas', '3', 'Cuenta abiertas y limits pendientes.'],
-      ['Pérdida máx. del día', '3R', 'Al llegar, no abre más hasta el día siguiente (UTC).'],
-      ['Aviso caducado tras', '180 s', 'Ignora avisos que llegan tarde.'],
-      ['Limit sin llenar', '30 min', 'Cancela la entrada si no se llena a tiempo.'],
+  add('Piloto automático', 'ajustes', 'Tus cinco ajustes',
+    'Lo único que cambias. Valen para las operaciones nuevas.',
+    table(['Ajuste', 'Estrategia', 'Tu %'], [
+      ['% de la cuenta', '—', 'Margen de cada operación = este % de tu saldo disponible (5 % por defecto).'],
+      ['Apalancamiento', 'El que trae cada señal.', 'Uno fijo para todas.'],
+      ['Stop loss', 'El stop exacto de la señal.', 'A este % del precio desde la entrada.'],
+      ['Take profit', 'Los TPs parciales y la salida de la estrategia.', 'Un solo objetivo a este % del precio.'],
+      ['Break-even', 'Cuando la estrategia mueve su stop a BE.', 'Cuando el precio avanza este %. O sin break-even.'],
     ]));
 
-  // ------------------------------------------------------------------ Panel
-  add('Panel', 'inicio', 'Inicio',
-    'Tu resumen en vivo.',
-    table(['Bloque', 'Qué muestra'], [
-      ['Resultado', 'USDT ganados o perdidos en operaciones cerradas, en simulación o en real.'],
-      ['Total R · Acierto · Activas · Hoy', 'Suma de R, % de operaciones ganadoras, cupo en uso y R del día.'],
-      ['Salidas', 'Cómo terminaron: objetivo, TP cobrado, break-even, stop o no entró (limit cancelada).'],
-      ['Curva', 'Resultado acumulado de las últimas 200 operaciones cerradas.'],
-      ['Cupo de posiciones', 'Abiertas, limits pendientes y huecos libres.'],
-      ['Posiciones activas', 'Escalera de cada operación: stop, entrada, TPs (los cobrados en verde) y objetivo, con el precio en vivo. Puedes cerrar o cancelar desde aquí.'],
-      ['Registro en vivo', 'Cada aviso recibido y cada acción de Neptune.'],
+  add('Piloto automático', 'seguridad-fija', 'Límites de seguridad',
+    'Fijos para todos: no se pueden desactivar.',
+    table(['Límite', 'Valor'], [
+      ['Operaciones a la vez', '5, y una sola por par'],
+      ['Pérdida máxima del día', '10 % de la cuenta: no abre nada más hasta mañana (UTC)'],
+      ['Deslizamiento máximo en la entrada', '0,1 % sobre el precio de la estrategia'],
+      ['Entrada sin llenar', 'se cancela a los 15 minutos'],
+      ['Señal caducada', 'más de 180 segundos'],
+      ['Margen', 'aislado'],
     ]));
 
-  add('Panel', 'registro-ayuda', 'Leer el Registro',
-    'Cada línea dice qué pasó y por qué.',
-    table(['Color', 'Significado'], [
-      ['<span class="h-dot g"></span> Verde', 'Orden puesta, entrada ejecutada, TP cobrado, stop movido.'],
-      ['<span class="h-dot w"></span> Blanco', 'Operación cerrada.'],
-      ['<span class="h-dot a"></span> Ámbar', 'Aviso: limit cancelada o algo que Neptune gestionó por su cuenta.'],
-      ['<span class="h-dot r"></span> Rojo', 'Error: por ejemplo, Bitunix rechazó una orden.'],
-      ['<span class="h-dot b"></span> Azul', 'Aviso recibido del proveedor.'],
-      ['<span class="h-dot n"></span> Gris', 'Setup no abierto, con el motivo.'],
-    ]));
-
-  // ------------------------------------------------------------------ Desarrollo
-  add('Kit de desarrollo', 'webhook', 'Formato del webhook',
-    'Lo que recibe Neptune en POST /webhook.',
-    `${table(['Cabecera', 'Valor'], [
-      ['Content-Type', 'application/json'],
-      ['X-Webhook-Signature', 'sha256=&lt;HMAC-SHA256 del cuerpo exacto con tu clave whsec_&gt;'],
-      ['X-Webhook-Event', 'threek'],
+  // ------------------------------------------------------------------ Asistente
+  add('Asistente', 'llm', 'Conectar un LLM',
+    'Cualquier API compatible con OpenAI.',
+    `${table(['Proveedor', 'URL base', 'Modelo de ejemplo'], [
+      ['OpenAI', kbd('https://api.openai.com/v1'), kbd('gpt-4o-mini')],
+      ['OpenRouter', kbd('https://openrouter.ai/api/v1'), kbd('anthropic/claude-3.5-haiku')],
+      ['Ollama (local)', kbd('http://IP:11434/v1'), kbd('llama3.1')],
+      ['vLLM / SGLang', kbd('http://IP:8000/v1'), 'el que sirvas'],
     ])}
-    ${code(`{
+    <p>En <b>Asistente › Conexión del LLM</b> pon la URL, el modelo y la API key (opcional en modelos locales) y pulsa <b>Probar</b>.</p>
+    ${note('info', 'No opera solo', 'El asistente recibe tus ajustes, tus operaciones y el registro para responder. Por su cuenta nunca abre, cierra ni cambia nada. Si escribes una operación ("abre SOL long", "cierra BTC"), te enseña los números y solo se envía cuando pulsas Confirmar. La key solo se guarda en tu servidor.')}`);
+
+  // ------------------------------------------------------------------ Operar
+  add('Operar', 'manual', 'Operaciones manuales',
+    'Además de las señales de Price Action, puedes abrir una operación tú mismo.',
+    `<p>Neptune Client no opera por su cuenta: todo lo que abre viene de una señal de Price Action o de ti. Para abrir una a mano tienes dos caminos:</p>
+    ${steps([
+      ['Botón «Operación manual»', 'En Unified Trading (arriba a la derecha) o en el menú lateral. Escribe el par (BTC, SOL…), elige <b>Long</b> o <b>Short</b> y pulsa <b>Ver la operación</b>: verás la entrada, la cantidad, el margen, el stop y el objetivo con los precios reales. Nada se envía hasta que pulsas <b>Abrir</b>.'],
+      ['Escribiéndola en el chat', `En Asistente escribe por ejemplo ${kbd('abre SOL long')}, ${kbd('short ETH')}, ${kbd('compra BTC')} o ${kbd('cierra BTC')}. El chat responde con los números reales y botones <b>Confirmar</b> / <b>Cancelar</b>.`],
+    ])}
+    ${table(['Qué usa', 'De dónde sale'], [
+      ['Tamaño', 'Tu % de la cuenta (Ajustes › Señales).'],
+      ['Apalancamiento', 'Tu apalancamiento fijo.'],
+      ['Stop y objetivo', 'Tus % de stop y take profit (no hay estrategia de la que tomarlos).'],
+      ['Break-even', 'Tu regla de break-even por %.'],
+      ['Límites', 'Los mismos que las señales: máximo de operaciones a la vez, una por par y pérdida máxima del día.'],
+    ])}
+    ${note('warn', 'Modo real', 'En modo real la orden va a tu cuenta de Bitunix. La ventana y el chat lo indican en rojo como REAL antes de confirmar.')}
+    <p>Las operaciones manuales aparecen como estrategia <b>Manual</b> y se pueden abrir aunque el seguimiento de señales esté en pausa.</p>`);
+
+  // ------------------------------------------------------------------ Avisos
+  add('Avisos', 'telegram', 'Avisos por Telegram',
+    'Un mensaje en tu Telegram cuando se abre, se cierra o pasa a break-even una operación.',
+    `<p>Neptune Client te escribe con <b>tu propio bot de Telegram</b>: el mensaje sale de tu servidor directamente a Telegram, sin pasar por nadie más.</p>
+    ${steps([
+      ['Crea el bot', `En Telegram abre ${kbd('@BotFather')}, envía ${kbd('/newbot')}, ponle un nombre y un usuario que termine en <i>bot</i>. BotFather te da el <b>token</b>, algo como ${kbd('123456789:AAH…')}.`],
+      ['Escríbele a tu bot', `Abre tu bot nuevo y pulsa <b>Iniciar</b> (o envíale cualquier mensaje). Un bot no puede escribirte hasta que tú le hablas primero.`],
+      ['Consigue tu chat ID', `Escribe a ${kbd('@userinfobot')} y te contesta con tu <b>Id</b> (un número). Otra forma: abre ${kbd('https://api.telegram.org/bot<TOKEN>/getUpdates')} en el navegador después del paso 2 y busca ${kbd('"chat":{"id":')}.`],
+      ['Pégalos en Neptune', 'Ajustes › <b>Avisos</b>: pega el token y el chat ID, pulsa <b>Guardar</b> y luego <b>Enviar prueba</b>. Si te llega el mensaje, ya está.'],
+      ['Elige qué avisar', 'Operación abierta, operación cerrada (con el resultado), break-even y, si quieres, cada take profit parcial.'],
+    ])}
+    ${table(['Aviso', 'Cuándo llega'], [
+      ['🟢 Operación abierta', 'Cuando la entrada se ejecuta (no al poner la orden), con la entrada, la cantidad, el apalancamiento, el stop y los objetivos.'],
+      ['✅ / 🔴 Operación cerrada', 'Al cerrarse por stop, objetivo, la estrategia o a mano, con el resultado en USDT.'],
+      ['🛡 Break-even', 'Cuando el stop pasa a tu entrada: desde ahí la operación ya no puede perder.'],
+      ['🎯 Take profit', 'Cada TP parcial cobrado (apagado por defecto).'],
+    ])}
+    ${note('info', 'Grupos y canales', 'Para recibirlos en un grupo, añade el bot al grupo y usa el ID del grupo (empieza por -100…). En un canal, haz al bot administrador y usa @nombredelcanal.')}
+    ${note('warn', 'El token es secreto', 'Quien tenga el token puede escribir como tu bot. Se guarda solo en tu servidor y el panel no lo vuelve a mostrar. Si se filtra, en @BotFather usa /revoke.')}`);
+
+  // ------------------------------------------------------------------ Para desarrolladores
+  add('Para desarrolladores', 'senal', 'Formato de la señal',
+    'Lo que acepta POST /webhook, firmado con HMAC-SHA256.',
+    `${code(`{
+  "id": "evento-unico",          // para no procesarlo dos veces
   "event": "threek",
-  "id": "evt_…",                 // único por aviso: los repetidos se ignoran
-  "sentAt": "2026-12-02T10:15:00Z",
-  "text": "Estrategia 3K · nuevo setup en BTCUSDT…",
   "data": {
-    "status": "open",            // "open" al abrirse, "closed" al cerrarse
-    "setupId": "…",              // el mismo en la apertura y en el cierre
-    "pair": "BTCUSDT", "coin": "BTC",
-    "side": "LONG",              // LONG | SHORT
-    "grade": "CONF",             // CONF+ | CONF | WATCH | ENTRADA
-    "entry": 60000, "sl": 59400, "tp": 60600,
-    "openedAt": "2026-12-02T10:15:00Z"
+    "kind": "open",              // open | tp | be | close
+    "strategy": "neptunex",      // neptunex | 3k | el nombre de una nueva
+    "setupId": "nx-BTCUSDT-1765",
+    "symbol": "BTCUSDT",
+    "side": "LONG",
+    "entry": 97000,
+    "sl": 95500,
+    "leverage": 10,
+    "tps": [{ "n": 1, "price": 98500, "share": 50 }, { "n": 2, "price": 101000, "share": 25 }]
   }
 }`, 'json')}
-    ${table(['Respuesta', 'Cuándo'], [
-      ['200', 'Aceptado (se procesa después de responder).'],
-      ['400', 'No es el formato de Neptune.'],
-      ['401', 'Firma inválida.'],
-      ['413', 'Cuerpo de más de 64 KB.'],
-      ['503', 'Neptune no tiene clave de firma (no debería pasar: la crea solo al arrancar).'],
-    ])}`);
-
-  add('Kit de desarrollo', 'firma', 'Verificar la firma',
-    'Por si quieres construir tu propio receptor o probar el de Neptune.',
-    `${code(`import crypto from 'node:crypto';
-
-const body = JSON.stringify(payload);               // el cuerpo exacto que envías
+    <p>${kbd('share')} es el % del tamaño inicial que cierra cada TP. Si los TPs suman 100 %, el último es el objetivo final; si no, el resto lo cierra la estrategia con ${kbd('kind: "close"')}. Los avisos ${kbd('tp')} (${kbd('n')}), ${kbd('be')} y ${kbd('close')} se emparejan por ${kbd('setupId')} o, si no viene, por par y lado.</p>
+    ${code(`const body = JSON.stringify(payload);
 const sig = 'sha256=' + crypto.createHmac('sha256', process.env.WHSEC).update(body).digest('hex');
+await fetch('http://IP:8080/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-webhook-signature': sig }, body });`, 'javascript')}`);
 
-await fetch('http://IP:8080/webhook', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', 'x-webhook-signature': sig },
-  body,
-});`, 'javascript')}
-    ${code(`import hmac, hashlib
-ok = hmac.compare_digest(
-    "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest(),
-    request.headers["X-Webhook-Signature"],
-)`, 'python')}
-    ${note('info', 'Compara en tiempo constante', 'Usa siempre una comparación en tiempo constante (timingSafeEqual / compare_digest), como hace Neptune.')}`);
+  // ------------------------------------------------------------------ Mantenimiento
+  add('Mantenimiento', 'actualizar', 'Actualizar',
+    'Tus ajustes, claves y operaciones se conservan.',
+    code(`cd /opt/neptune && git pull && docker compose up -d --build`, 'bash'));
 
-  add('Kit de desarrollo', 'api', 'API local',
-    'El panel usa esta API. Todo salvo /webhook y /health pide sesión.',
-    table(['Método y ruta', 'Uso'], [
-      ['POST /webhook', 'Recibe los avisos firmados del proveedor.'],
-      ['GET /health', 'Estado del servicio: {"ok":true}. Útil para monitorizar.'],
-      ['POST /api/login', 'Inicia sesión con la contraseña del panel.'],
-      ['GET /api/state', 'Estado completo: ajustes, operaciones, eventos y estadísticas.'],
-      ['GET /api/stream', 'El mismo estado en vivo (Server-Sent Events).'],
-      ['PUT /api/settings', 'Guarda la estrategia.'],
-      ['PUT /api/secrets', 'Guarda las claves de Bitunix.'],
-      ['POST /api/secrets/rotate', 'Crea una clave de firma nueva (y con ella un código de conexión nuevo).'],
-      ['POST /api/exchange/test', 'Prueba la conexión con Bitunix.'],
-      ['POST /api/mode', 'Cambia entre simulación y real (real pide confirm: "ACEPTO").'],
-      ['POST /api/trades/:id/close', 'Cierra o cancela una operación.'],
-      ['POST /api/test-setup', 'Lanza un setup de prueba (solo simulación).'],
-    ]));
-
-  add('Kit de desarrollo', 'estructura', 'Estructura del código',
-    'Node 20, sin dependencias. Fácil de leer y de cambiar.',
-    `${table(['Archivo', 'Qué hace'], [
-      ['src/server.mjs', 'Servidor HTTP: webhook, sesión, API y archivos del panel.'],
-      ['src/engine.mjs', 'Motor: filtros, tamaño, orden limit, TPs, break-even y cierres.'],
-      ['src/bitunix.mjs', 'Cliente firmado de la API de futuros de Bitunix.'],
-      ['src/store.mjs', 'Guardado en JSON con escrituras atómicas.'],
-      ['public/', 'El panel: HTML, CSS y JavaScript sin compilar.'],
-    ])}
-    <p>Los datos viven en el volumen Docker ${kbd('neptune-data')} (${kbd('/data')} dentro del contenedor):</p>
-    ${table(['Archivo', 'Contenido'], [
-      ['settings.json', 'Tu estrategia y el modo.'],
-      ['secrets.json', 'Clave de firma, claves de Bitunix y clave de sesión (permisos 600).'],
-      ['trades.json', 'Operaciones: todas las activas y las últimas 500 cerradas.'],
-      ['events.json', 'Los últimos 300 eventos del Registro.'],
-      ['seen.json', 'Ids de avisos ya recibidos, para no repetirlos.'],
-    ])}`);
-
-  // ------------------------------------------------------------------ Operación
   add('Mantenimiento', 'comandos', 'Comandos útiles',
     'Desde tu VPS, en /opt/neptune.',
     code(`cd /opt/neptune
-docker compose logs -f                      # ver qué hace Neptune
+docker compose logs -f                      # ver qué hace Neptune Client
 docker compose restart                      # reiniciar
-git pull && docker compose up -d --build    # actualizar a la última versión
 grep DASHBOARD_PASSWORD .env                # contraseña inicial del panel
 docker compose exec neptune node src/password.mjs reset && docker compose restart   # olvidé la contraseña`, 'bash'));
-
-  add('Mantenimiento', 'copias', 'Copias de seguridad',
-    'Tus ajustes y tu historial están en un volumen de Docker.',
-    `${code(`# guardar
-docker run --rm -v neptune_neptune-data:/data -v "$PWD":/b alpine tar czf /b/neptune-backup.tgz -C /data .
-# restaurar (con Neptune parado)
-docker compose down
-docker run --rm -v neptune_neptune-data:/data -v "$PWD":/b alpine sh -c "cd /data && tar xzf /b/neptune-backup.tgz"
-docker compose up -d`, 'bash')}
-    ${note('warn', 'La copia contiene tus claves', 'Guárdala en un lugar seguro: incluye secrets.json.')}`);
 
   add('Mantenimiento', 'seguridad', 'Seguridad',
     'Buenas prácticas para un bot que toca tu dinero.',
     `<ul class="h-list">
-      <li><b>Cambia la contraseña</b> desde el avatar › <b>Cambiar contraseña</b> (mínimo 8 caracteres). Al cambiarla se cierra la sesión en los demás navegadores.</li>
-      <li>La contraseña inicial es la de ${kbd('DASHBOARD_PASSWORD')} en ${kbd('/opt/neptune/.env')}. Una vez cambiada desde el panel, manda la nueva.</li>
-      <li>Con más de 10 intentos de acceso en 15 minutos desde una IP, el login se bloquea para esa IP durante un rato.</li>
-      <li>La sesión dura 30 días en ese navegador. Usa <b>Salir</b> en el avatar en equipos compartidos.</li>
+      <li><b>Cambia la contraseña</b> desde el avatar › <b>Cambiar contraseña</b>.</li>
       <li>API key de Bitunix <b>sin retiros</b> y limitada a la IP del VPS.</li>
-      <li>Para usar HTTPS, pon un proxy delante. Por ejemplo, con Caddy y un dominio que apunte a tu VPS:</li>
-    </ul>
-    ${code(`neptune.tudominio.com {
-  reverse_proxy 127.0.0.1:8080
-}`, 'Caddyfile')}
-    <p class="h-muted">Con HTTPS, usa en tu proveedor la URL ${kbd('https://neptune.tudominio.com/webhook')}.</p>`);
+      <li>Con más de 10 intentos de acceso en 15 minutos desde una IP, el login se bloquea un rato.</li>
+      <li>Para HTTPS, pon un proxy delante (por ejemplo Caddy con ${kbd('reverse_proxy 127.0.0.1:8080')}).</li>
+    </ul>`);
 
   // ------------------------------------------------------------------ Problemas
   add('Solución de problemas', 'problemas', 'Problemas frecuentes',
-    'El Registro casi siempre dice el motivo. Aquí, qué hacer.',
+    'El Registro casi siempre dice el motivo.',
     `<div class="h-faq">${[
-      ['No llega ningún aviso', 'Comprueba que el puerto 8080 está abierto (ufw y firewall del proveedor del VPS), que la URL del webhook en tu proveedor es exactamente la de Conexión y que la Estrategia 3K está marcada. Prueba desde fuera: <code>curl http://IP:8080/health</code>.'],
-      ['«No pude llegar a tu Neptune»', 'La Plataforma no alcanza tu VPS: abre el puerto 8080 (ufw y firewall del proveedor del VPS) y comprueba que copiaste el código con el panel abierto por la IP pública.'],
-      ['Dejaron de llegar avisos (401)', 'Generaste un código nuevo: el anterior ya no vale. Pégalo otra vez en Kit de Desarrollo.'],
-      ['«el setup llegó tarde»', 'El aviso tenía más segundos que <b>Aviso caducado tras</b>. Revisa la hora del VPS (<code>timedatectl</code>) o sube el límite.'],
-      ['«el tamaño es menor que el mínimo de Bitunix»', 'Sube el margen por operación o el riesgo %. Cada par tiene un tamaño mínimo.'],
-      ['«el precio ya está fuera del setup»', 'Cuando llegó el aviso, el precio ya había pasado el stop o el objetivo. Es normal en mercados muy rápidos.'],
-      ['La limit no se llena', 'El precio no volvió a la entrada. Se cancelará al pasar el tiempo configurado. Puedes cancelarla antes desde Inicio.'],
-      ['Bitunix rechaza las órdenes', 'Revisa que la API key tiene permiso de futuros, que la IP del VPS está permitida, que la cuenta está en modo one-way y que tienes saldo disponible. <b>Probar conexión</b> te dice si la clave funciona.'],
-      ['Olvidé la contraseña del panel', 'Si nunca la cambiaste desde el panel: <code>grep DASHBOARD_PASSWORD /opt/neptune/.env</code>. Si la cambiaste, vuelve a la del .env con <code>cd /opt/neptune && docker compose exec neptune node src/password.mjs reset && docker compose restart</code>.'],
+      ['No llega ninguna señal', 'Comprueba que el puerto 8080 está abierto (ufw y firewall del proveedor) y que pegaste el código en la Plataforma. Prueba desde fuera: <code>curl http://IP:8080/health</code>.'],
+      ['Dejaron de llegar señales (401)', 'Generaste un código nuevo: pégalo otra vez en la Plataforma.'],
+      ['«la señal llegó tarde»', 'Llegó con más de 180 s. Revisa la hora del VPS (<code>timedatectl</code>).'],
+      ['«el tamaño es menor que el mínimo de Bitunix»', 'Sube el % de la cuenta. Cada par tiene un tamaño mínimo.'],
+      ['«el precio ya está fuera de la operación»', 'Cuando llegó la señal, el precio ya había pasado el stop o el objetivo.'],
+      ['La entrada no se llena', 'El precio se fue más de un 0,1 % del de la estrategia. Se cancela a los 15 minutos.'],
+      ['Bitunix rechaza las órdenes', 'Revisa el permiso de futuros, la IP permitida, el modo one-way y el saldo. <b>Probar conexión</b> te dice si la key funciona.'],
+      ['El asistente no responde', 'Pulsa <b>Probar</b> en Asistente: revisa la URL base (acaba en /v1), el modelo y la key.'],
     ].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`);
 
   add('Solución de problemas', 'glosario', 'Glosario',
-    'Términos que verás en Neptune.',
+    'Términos que verás en Neptune Client.',
     table(['Término', 'Significado'], [
-      ['Setup', 'Una oportunidad de la Estrategia 3K: lado, entrada, stop y objetivo.'],
-      ['R', 'Unidad de riesgo: la distancia entre la entrada y el stop. +2R es ganar el doble de lo arriesgado.'],
-      ['Grado', 'Calidad del setup según la estrategia: CONF+, CONF, ENTRADA, WATCH.'],
-      ['Limit', 'Orden que solo se ejecuta a tu precio o mejor.'],
-      ['Reduce-only', 'Orden que solo puede reducir una posición, nunca abrir otra.'],
+      ['Señal', 'Un aviso de una estrategia: entrada, TP, break-even o cierre.'],
+      ['Piloto automático', 'La estrategia decide entradas y salidas; tú solo el tamaño y tus cinco ajustes.'],
+      ['Trailing', 'Stop que sigue al precio para dejar correr la ganancia.'],
       ['Break-even', 'Stop en el precio de entrada: si vuelve, sales sin perder (salvo comisiones).'],
-      ['Mark price', 'Precio de referencia de Bitunix para stops y liquidaciones.'],
-      ['Webhook', 'Aviso HTTP que el proveedor envía a tu Neptune.'],
+      ['Limit', 'Orden que solo se ejecuta a tu precio o mejor.'],
+      ['Reduce-only', 'Orden que solo puede reducir una posición.'],
     ]));
 
   add('Solución de problemas', 'legal', 'Aviso y licencia',
     'Léelo antes de operar en real.',
-    `<p>Neptune es <b>software libre bajo licencia MIT</b>, creado por la comunidad PunkChainer. Es un kit de desarrollo educativo, se ofrece <b>tal cual, sin garantías</b>, y no es un producto oficial del proveedor de setups.</p>
-    <p>Tú decides si lo usas en real y eres el único responsable de tus operaciones y de la custodia de tus claves. Los resultados pasados, simulados o reales, no garantizan resultados futuros.</p>`);
+    `<p>Neptune Client es <b>software libre bajo licencia MIT</b>, creado por la comunidad PunkChainer, y se ofrece <b>tal cual, sin garantías</b>. No es un producto oficial de la Plataforma.</p>
+    <p>Tú decides si lo usas en real y eres el único responsable de tus operaciones y de tus claves. Los resultados pasados no garantizan resultados futuros.</p>`);
 
   // ------------------------------------------------------------------ render
   const groups = [...new Set(S.map((s) => s.group))];
@@ -336,7 +221,7 @@ docker compose up -d`, 'bash')}
       const hit = (s) => !query || plain(`${s.title} ${s.lead} ${s.body}`).includes(query);
       const shown = S.filter(hit);
       return `
-      <div class="page-head"><h1>Ayuda</h1><p>Todo el Kit de desarrollo de Neptune: instalación, conexión, estrategia y API. <span class="mut">${S.length} artículos.</span></p></div>
+      <div class="page-head"><h1>Ayuda</h1><p>Todo Neptune Client: instalación, conexión, señales, operaciones manuales, avisos y asistente. <span class="mut">${S.length} artículos.</span></p></div>
       <div class="help">
         <aside class="h-toc">
           <div class="h-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="helpQ" placeholder="Buscar en la ayuda" value="${q.replace(/"/g, '&quot;')}" autocomplete="off" /></div>

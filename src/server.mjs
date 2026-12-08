@@ -1,12 +1,16 @@
-// Neptune (open source, MIT): receives the Estrategia 3K webhooks on your VPS, runs the
-// strategy on Bitunix (simulated or real) and serves the dashboard. Node 20+, no dependencies.
+// Neptune Client (open source, MIT): receives the strategies' signals (NeptuneX Trail,
+// Estrategia 3K and new ones) on your VPS, follows them in autopilot on Bitunix (simulated or
+// real), serves the dashboard and the assistant (any OpenAI-compatible LLM). Node 20+, no dependencies.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, addEvent, firstTime, saveSecrets, saveSettings, DEFAULT_SETTINGS, newHookSecret } from './store.mjs';
-import { closeManually, log, onChange, onSetupClose, onSetupOpen, start, stats } from './engine.mjs';
+import { closeManually, openManual, planManual, LIMITS, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, start, stats, strategyName } from './engine.mjs';
+import { checkReferral, referralOk, referralOn, referralPublic, startReferral } from './referral.mjs';
+import { sendTelegram, startNotify, telegramPublic } from './notify.mjs';
+import { chat as llmChat, chatStream as llmStream, llmPublic, test as llmTest } from './llm.mjs';
 import { bitunix } from './bitunix.mjs';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -99,6 +103,11 @@ function snapshot() {
       apiKey: mask(db.secrets.apiKey),
       apiSecret: Boolean(db.secrets.apiSecret),
     },
+    llm: llmPublic(),
+    telegram: telegramPublic(),
+    referral: referralPublic(),
+    limits: LIMITS,
+    strategies: Object.fromEntries(Object.entries(db.strategies).map(([k, v]) => [k, { ...v, name: strategyName(k) }])),
     trades: db.trades.slice(-150).reverse(),
     events: db.events.slice(0, 120),
     stats: stats(),
@@ -144,8 +153,12 @@ async function webhook(req, res) {
   addEvent({ id: msg.id, at: Date.now(), kind: 'webhook', event: msg.event, text: msg.text, data: msg.data });
   const d = msg.data || {};
   try {
-    if (msg.event === 'threek' && d.status === 'open' && !d.test) await onSetupOpen(d);
-    else if (msg.event === 'threek' && d.status === 'closed') await onSetupClose(d);
+    // Any strategy's signal: open, partial take-profit, break-even or close (old 3K format included).
+    const kind = d.kind || (d.status === 'open' ? 'open' : d.status === 'closed' ? 'close' : d.status);
+    if (kind === 'open' && !d.test) await onSignalOpen(d);
+    else if (kind === 'close' || d.status === 'closed') await onSignalClose(d);
+    else if (kind === 'tp') await onSignalTp(d);
+    else if (kind === 'be') await onSignalBe(d);
     else log('info', msg.text || `Recibido: ${msg.event}`);
   } catch (e) {
     log('error', `Error procesando ${msg.event}: ${e.message}`);
@@ -158,41 +171,20 @@ const num = (v, min, max, def) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
-const coins = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[\s,]+/)).map((c) => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean))].slice(0, 50);
+const pct = (o, cur, min, max) => ({ auto: o?.auto ?? cur.auto, pct: num(o?.pct, min, max, cur.pct) });
 
 function cleanSettings(b) {
   const s = db.settings;
-  const tps = (Array.isArray(b.takeProfits) ? b.takeProfits : s.takeProfits)
-    .map((x) => ({ r: num(x.r, 0.1, 20, 1), pct: num(x.pct, 1, 100, 50) }))
-    .sort((a, b2) => a.r - b2.r)
-    .slice(0, 5);
-  const total = tps.reduce((n, x) => n + x.pct, 0);
-  if (total > 100) throw new Error(`Los TP suman ${total} % de cobro; el máximo es 100 %.`);
+  const beMode = ['strategy', 'percent', 'off'].includes(b.be?.mode) ? b.be.mode : s.be.mode;
   return {
     ...s,
     enabled: b.enabled ?? s.enabled,
     paperBalance: num(b.paperBalance, 10, 1e9, s.paperBalance),
-    grades: Array.isArray(b.grades) ? b.grades.filter((g) => ['CONF+', 'CONF', 'WATCH', 'ENTRADA'].includes(g)) : s.grades,
-    sides: Array.isArray(b.sides) ? b.sides.filter((x) => x === 'LONG' || x === 'SHORT') : s.sides,
-    coins: b.coins !== undefined ? coins(b.coins) : s.coins,
-    excludeCoins: b.excludeCoins !== undefined ? coins(b.excludeCoins) : s.excludeCoins,
-    sizing: b.sizing === 'risk' ? 'risk' : b.sizing === 'margin' ? 'margin' : s.sizing,
-    marginUsdt: num(b.marginUsdt, 1, 1e7, s.marginUsdt),
-    riskPct: num(b.riskPct, 0.05, 10, s.riskPct),
-    leverage: Math.round(num(b.leverage, 1, 125, s.leverage)),
-    marginMode: b.marginMode === 'CROSS' ? 'CROSS' : 'ISOLATION',
-    takeProfits: tps,
-    breakeven: {
-      enabled: b.breakeven?.enabled ?? s.breakeven.enabled,
-      afterTp: Math.round(num(b.breakeven?.afterTp, 1, 5, s.breakeven.afterTp)),
-      offsetPct: num(b.breakeven?.offsetPct, 0, 2, s.breakeven.offsetPct),
-    },
-    trailToPrevTp: b.trailToPrevTp ?? s.trailToPrevTp,
-    closeWithStrategy: b.closeWithStrategy ?? s.closeWithStrategy,
-    maxOpen: Math.round(num(b.maxOpen, 1, 20, s.maxOpen)),
-    maxAgeSec: Math.round(num(b.maxAgeSec, 10, 3600, s.maxAgeSec)),
-    entryExpiryMin: Math.round(num(b.entryExpiryMin, 1, 1440, s.entryExpiryMin)),
-    maxDailyLossR: num(b.maxDailyLossR, 0.5, 50, s.maxDailyLossR),
+    accountPct: num(b.accountPct, 0.5, 100, s.accountPct),
+    leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
+    sl: pct(b.sl, s.sl, 0.1, 50),
+    tp: pct(b.tp, s.tp, 0.1, 500),
+    be: { mode: beMode, pct: num(b.be?.pct, 0.1, 100, s.be.pct) },
     mode: s.mode, // changed only through /api/mode
   };
 }
@@ -208,7 +200,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/health') return send(res, 200, { ok: true });
 
     if (req.method === 'GET' && (p === '/login' || p === '/login.html')) return serveFile(res, 'login.html');
-    if (req.method === 'GET' && ['/app.css', '/favicon.svg'].includes(p)) return serveFile(res, p.slice(1));
+    if (req.method === 'GET' && ['/app.css', '/ui.css', '/favicon.svg', '/mark.svg'].includes(p)) return serveFile(res, p.slice(1));
     if (req.method === 'POST' && p === '/api/login') {
       if (slowDown(ip)) return send(res, 429, { error: 'Demasiados intentos. Espera 15 minutos.' });
       const { password } = JSON.parse((await readBody(req)) || '{}');
@@ -223,9 +215,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return serveFile(res, 'index.html');
-    if (req.method === 'GET' && (p === '/app.js' || p === '/help.js')) return serveFile(res, p.slice(1));
+    if (req.method === 'GET' && ['/app.js', '/help.js'].includes(p)) return serveFile(res, p.slice(1));
     if (req.method === 'POST' && p === '/api/logout') return send(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0` });
     if (req.method === 'GET' && p === '/api/state') return send(res, 200, snapshot());
+    if (req.method === 'GET' && p === '/api/closes') {
+      const syms = [...new Set(String(url.searchParams.get('symbols') || '').split(',').filter((x) => /^[A-Z0-9]{2,20}$/.test(x)))].slice(0, 10);
+      const out = {};
+      await Promise.all(syms.map(async (sym) => { out[sym] = await bitunix.closes(sym).catch(() => []); }));
+      return send(res, 200, out);
+    }
     if (req.method === 'PUT' && p === '/api/password') {
       if (slowDown(ip)) return send(res, 429, { error: 'Demasiados intentos. Espera 15 minutos.' });
       const { current, next } = JSON.parse((await readBody(req)) || '{}');
@@ -259,7 +257,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, snapshot());
     }
     if (req.method === 'POST' && p === '/api/settings/reset') {
-      saveSettings({ ...DEFAULT_SETTINGS, mode: db.settings.mode, paperBalance: db.settings.paperBalance });
+      saveSettings({ ...DEFAULT_SETTINGS, mode: db.settings.mode, paperBalance: db.settings.paperBalance, llm: db.settings.llm, telegram: db.settings.telegram });
       return send(res, 200, snapshot());
     }
     if (req.method === 'PUT' && p === '/api/secrets') {
@@ -270,6 +268,11 @@ const server = http.createServer(async (req, res) => {
       if (typeof b.apiSecret === 'string' && b.apiSecret.trim()) patch.apiSecret = b.apiSecret.trim();
       saveSecrets(patch);
       log('info', 'Claves guardadas.');
+      return send(res, 200, snapshot());
+    }
+    if (req.method === 'POST' && p === '/api/referral/check') {
+      if (!referralOn()) return send(res, 200, snapshot());
+      await checkReferral();
       return send(res, 200, snapshot());
     }
     if (req.method === 'POST' && p === '/api/secrets/rotate') {
@@ -290,10 +293,25 @@ const server = http.createServer(async (req, res) => {
       if (b.mode === 'real') {
         if (String(b.confirm || '').trim().toUpperCase() !== 'ACEPTO') return send(res, 400, { error: 'Escribe ACEPTO para confirmar.' });
         if (!db.secrets.apiKey || !db.secrets.apiSecret) return send(res, 400, { error: 'Primero guarda tus claves de Bitunix.' });
+        if (referralOn()) {
+          const r = await checkReferral();
+          if (!referralOk()) return send(res, 403, { error: r.message || 'Tu cuenta de Bitunix no está verificada como referida.', referralUrl: r.referralUrl || null });
+        }
       }
       saveSettings({ ...db.settings, mode: b.mode === 'real' ? 'real' : 'paper' });
       log('warn', b.mode === 'real' ? 'Modo REAL activado: las nuevas operaciones usan tu cuenta de Bitunix.' : 'Modo simulación activado.');
       return send(res, 200, snapshot());
+    }
+    // Trades asked for in the chat: the plan first (nothing is sent), then the order once confirmed.
+    if (req.method === 'POST' && (p === '/api/trade/plan' || p === '/api/trade/open')) {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      try {
+        if (p === '/api/trade/plan') return send(res, 200, await planManual(b.symbol, b.side));
+        const t = await openManual(b.symbol, b.side);
+        return send(res, 200, { ok: true, trade: { id: t.id, symbol: t.symbol, side: t.side, entry: t.entry, qty: t.qty, leverage: t.leverage, mode: t.mode } });
+      } catch (e) {
+        return send(res, 400, { error: e.message });
+      }
     }
     const close = p.match(/^\/api\/trades\/([\w-]+)\/close$/);
     if (req.method === 'POST' && close) {
@@ -305,17 +323,77 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (req.method === 'POST' && p === '/api/test-setup') {
-      // A fake setup on BTC to see the whole flow (simulation only).
+      // A fake NeptuneX Trail signal on BTC to see the whole flow (simulation only).
       if (db.settings.mode !== 'paper') return send(res, 400, { error: 'La prueba solo funciona en simulación.' });
       const price = (await bitunix.prices(['BTCUSDT'])).BTCUSDT;
       const side = Math.random() > 0.5 ? 'LONG' : 'SHORT';
       const k = side === 'LONG' ? 1 : -1;
-      await onSetupOpen({
-        setupId: `test-${Date.now()}`, pair: 'BTCUSDT', coin: 'BTC', side, grade: db.settings.grades[0] || 'CONF',
-        entry: +(price * (1 - 0.0003 * k)).toFixed(1), sl: +(price * (1 - 0.004 * k)).toFixed(1), tp: +(price * (1 + 0.012 * k)).toFixed(1), rr: 3,
+      const at = (f) => +(price * (1 + f * k)).toFixed(1);
+      await onSignalOpen({
+        source: 'neptunex', strategy: 'neptunex', setupId: `test-${Date.now()}`, symbol: 'BTCUSDT', coin: 'BTC', side, leverage: 10,
+        entry: +price.toFixed(1), sl: at(-0.006), tps: [{ n: 1, price: at(0.004), share: 50 }, { n: 2, price: at(0.012), share: 25 }],
         openedAt: new Date().toISOString(),
       });
       return send(res, 200, snapshot());
+    }
+    if (req.method === 'PUT' && p === '/api/telegram') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const t = db.settings.telegram || {};
+      const chatId = String(b.chatId ?? t.chatId ?? '').trim().slice(0, 40);
+      if (chatId && !/^-?\d+$|^@\w{4,}$/.test(chatId)) return send(res, 400, { error: 'El chat ID es un número (o @canal)' });
+      const token = typeof b.token === 'string' ? b.token.trim() : '';
+      if (token && !/^\d+:[\w-]{20,}$/.test(token)) return send(res, 400, { error: 'El token no tiene el formato de BotFather (123456:ABC…)' });
+      const flag = (k, d) => (typeof b[k] === 'boolean' ? b[k] : t[k] ?? d);
+      saveSettings({ ...db.settings, telegram: { chatId, open: flag('open', true), close: flag('close', true), be: flag('be', true), tp: flag('tp', false) } });
+      if (token) saveSecrets({ telegramToken: token });
+      if (b.clearToken) saveSecrets({ telegramToken: '' });
+      log('info', 'Avisos de Telegram guardados.');
+      return send(res, 200, snapshot());
+    }
+    if (req.method === 'POST' && p === '/api/telegram/test') {
+      try {
+        await sendTelegram('👋 <b>Neptune Client</b>\nLos avisos de Telegram funcionan. Te escribiré cuando se abra, se cierre o pase a break-even una operación.');
+        return send(res, 200, { ok: true });
+      } catch (e) {
+        return send(res, 200, { ok: false, error: e.message });
+      }
+    }
+    if (req.method === 'PUT' && p === '/api/llm') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const baseUrl = String(b.baseUrl ?? db.settings.llm.baseUrl).trim().slice(0, 300);
+      if (baseUrl && !/^https?:\/\//i.test(baseUrl)) return send(res, 400, { error: 'La URL debe empezar por http:// o https://' });
+      saveSettings({ ...db.settings, llm: { baseUrl, model: String(b.model ?? db.settings.llm.model).trim().slice(0, 120) } });
+      if (typeof b.apiKey === 'string' && b.apiKey.trim()) saveSecrets({ llmKey: b.apiKey.trim() });
+      if (b.clearKey) saveSecrets({ llmKey: '' });
+      log('info', 'Asistente configurado.');
+      return send(res, 200, snapshot());
+    }
+    if (req.method === 'POST' && p === '/api/llm/test') {
+      try {
+        return send(res, 200, { ok: true, reply: await llmTest() });
+      } catch (e) {
+        return send(res, 200, { ok: false, error: e.message });
+      }
+    }
+    if (req.method === 'POST' && p === '/api/llm/chat') {
+      const b = JSON.parse((await readBody(req, 200_000)) || '{}');
+      if (!b.stream) {
+        try {
+          return send(res, 200, { reply: await llmChat(b.messages) });
+        } catch (e) {
+          return send(res, 400, { error: e.message });
+        }
+      }
+      // Streamed: one JSON object per line, {r: reasoning} / {c: content} / {error}.
+      res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+      const ctl = new AbortController();
+      res.on('close', () => ctl.abort());
+      try {
+        await llmStream(b.messages, (kind, text) => res.write(JSON.stringify(kind === 'reasoning' ? { r: text } : { c: text }) + '\n'), ctl.signal);
+      } catch (e) {
+        res.write(JSON.stringify({ error: e.message }) + '\n');
+      }
+      return res.end();
     }
     return send(res, 404, { error: 'not found' });
   } catch (e) {
@@ -325,6 +403,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Neptune v${VERSION} en el puerto ${PORT} · modo ${db.settings.mode}`);
+  console.log(`Neptune Client v${VERSION} en el puerto ${PORT} · modo ${db.settings.mode}`);
   start();
+  startNotify();
+  startReferral((why) => {
+    saveSettings({ ...db.settings, mode: 'paper' });
+    log('warn', `Modo simulación: ${why || 'tu cuenta de Bitunix ya no está verificada como referida'}. Las operaciones abiertas siguen gestionándose.`);
+  });
 });

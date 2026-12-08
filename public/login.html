@@ -2,176 +2,141 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#000000" />
-  <title>Neptune · Acceso</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <title>Neptune Client · Acceso</title>
   <link rel="icon" href="/favicon.svg" />
-  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/ui.css" />
+  <style>
+    /* NeptuneX sign-in: story panel on the left (desktop), the form on the right */
+    body { background: #09090b; }
+    .lg { display: grid; min-height: 100dvh; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); }
+    .lg-show { position: relative; overflow: hidden; border-right: 1px solid rgba(255,255,255,.1); padding: 40px; display: flex; flex-direction: column; }
+    .lg-show::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.05), transparent 36%), linear-gradient(to bottom, rgba(39,39,42,.28), rgba(9,9,11,.96)); }
+    .lg-show::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(161,161,170,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(161,161,170,.16) 1px, transparent 1px); background-size: 34px 34px; -webkit-mask-image: radial-gradient(circle at center, #fff, transparent 78%); mask-image: radial-gradient(circle at center, #fff, transparent 78%); }
+    .lg-in { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; height: 100%; color: #fff; }
+    .lg-badge { display: inline-flex; align-items: center; gap: 12px; align-self: flex-start; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); border-radius: 99px; padding: 8px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .24em; color: #e2e8f0; }
+    .lg-badge svg { width: 16px; height: 16px; color: #fff; }
+    .lg-show h1 { margin: 24px 0 12px; font-size: 36px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; }
+    .lg-show .lead { max-width: 36rem; margin: 0; font-size: 16px; line-height: 1.65; color: #cbd5e1; }
+    .lg-scope { border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); border-radius: 24px; padding: 20px; display: grid; gap: 12px; }
+    .lg-scope .k { font-size: 12px; letter-spacing: .24em; color: #64748b; }
+    .lg-scope p { margin: 0; font-size: 14px; color: #e2e8f0; }
+    .lg-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .lg-tags span { border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.3); border-radius: 99px; padding: 4px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: .18em; color: #cbd5e1; }
+    .lg-form { display: flex; align-items: center; justify-content: center; padding: 40px; }
+    .lg-box { width: 100%; max-width: 28rem; display: grid; gap: 24px; }
+    .lg-head { display: grid; gap: 8px; }
+    .lg-head .nx-word { font-size: 34px; margin-bottom: 16px; }
+    .lg-head h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: #fff; }
+    .lg-head p { margin: 0; font-size: 14px; line-height: 1.6; color: #94a3b8; }
+    form { display: grid; gap: 16px; }
+    .lg-field { display: grid; gap: 8px; }
+    .lg-field > span { font-size: 14px; font-weight: 500; color: #fff; }
+    .lg-wrap { position: relative; }
+    .lg-input { height: 44px; width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.4); padding: 0 48px 0 16px; font-size: 14px; color: #fff; outline: none; transition: border-color .15s; }
+    .lg-input::placeholder { color: #64748b; }
+    .lg-input:focus { border-color: rgba(255,255,255,.2); }
+    .lg-eye { position: absolute; inset: 0 0 0 auto; display: inline-flex; align-items: center; padding: 0 16px; border: 0; background: none; color: #94a3b8; }
+    .lg-eye:hover { color: #fff; }
+    .lg-eye svg { width: 16px; height: 16px; }
+    .lg-err { border-radius: 12px; border: 1px solid rgba(239,68,68,.25); background: rgba(239,68,68,.1); padding: 12px 16px; font-size: 14px; color: #fecaca; }
+    .lg-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border: 0; border-radius: 12px; background: #fff; color: #000; font-size: 14px; font-weight: 600; transition: background .15s; }
+    .lg-go:hover { background: #e4e4e7; }
+    .lg-go:disabled { opacity: .5; cursor: not-allowed; }
+    .lg-go svg { width: 16px; height: 16px; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .lg-fine { margin: 0; font-size: 12px; line-height: 1.6; color: #64748b; }
+    @media (max-width: 1023px) {
+      .lg { grid-template-columns: minmax(0, 1fr); }
+      .lg-show { display: none; }
+      .lg-form { padding: 24px; }
+      .lg-head { text-align: center; justify-items: center; }
+    }
+    #boot { display: flex; }
+  </style>
 </head>
 <body>
-  <div class="backdrop"></div>
-  <main class="login">
-    <section class="show">
-      <div class="ghost" aria-hidden="true">OPEN<br />SOURCE</div>
-      <canvas id="fx" aria-hidden="true"></canvas>
-      <div class="top-l brand"><span class="mark"></span><b>NEPTUNE</b><span class="chip-os">Kit de desarrollo</span></div>
-      <div class="bot-l">
-        <div class="quote">Kit de Desarrollo</div>
-        <div class="feats"><span>Estrategia 3K</span><span>Órdenes limit</span><span>TPs parciales</span><span>Tu VPS, tus claves</span></div>
+  <div class="lg">
+    <section class="lg-show">
+      <div class="lg-in">
+        <div>
+          <span class="lg-badge"><svg viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Acceso del operador</span>
+          <h1>Accede a Neptune Client</h1>
+          <p class="lead">Entra con la contraseña de tu instalación. El piloto automático, tus claves y tus operaciones viven en tu propio servidor.</p>
+        </div>
+        <div class="lg-scope">
+          <span class="k">ALCANCE DEL ACCESO</span>
+          <p>Unified Trading, el chat con el asistente y los ajustes del piloto automático, en vivo desde tu Neptune Client.</p>
+          <div class="lg-tags"><span>Trading</span><span>Chat</span><span>Piloto</span></div>
+        </div>
       </div>
     </section>
 
-    <section class="form">
-      <div class="mobile-brand brand"><span class="mark"></span><b>NEPTUNE</b><span class="chip-os">Kit de desarrollo</span></div>
-      <form id="f" autocomplete="on">
-        <span class="pill"><span class="dot live"></span><b>Kit de desarrollo</b> · open source, en tu servidor</span>
-        <h1>Bienvenido de nuevo</h1>
-        <p class="lead">Entra al Kit de desarrollo de Neptune con la contraseña de tu instalación.</p>
-        <div class="field">
-          <label for="pw">Contraseña</label>
-          <div class="inwrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3m-3 3 3 3m-6 0 2 2"/></svg>
-            <input class="input" id="pw" type="password" autocomplete="current-password" placeholder="Introduce tu contraseña" autofocus />
-            <button class="eye" type="button" id="eye" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
-          </div>
+    <section class="lg-form">
+      <div class="lg-box">
+        <div class="lg-head">
+          <span class="nx-word"><span class="mark"></span><b>Neptune</b><i>Client</i></span>
+          <h2>Inicio de sesión</h2>
+          <p>Introduce la contraseña del panel.</p>
         </div>
-        <p class="err" id="err"></p>
-        <button class="btn pri go" id="go">Entrar <span aria-hidden="true">→</span></button>
-        <div class="fine">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" style="flex:none;margin-top:1px"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/></svg>
-          <span>Sesión local cifrada. Nada sale de tu servidor: ni tus claves ni tus operaciones. Software libre (MIT), sin garantías.</span>
-        </div>
-      </form>
+        <form id="f" autocomplete="on">
+          <input type="text" name="username" value="neptune" autocomplete="username" hidden />
+          <label class="lg-field"><span>Contraseña</span>
+            <span class="lg-wrap">
+              <input class="lg-input" id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required autofocus />
+              <button class="lg-eye" type="button" id="eye" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </span>
+          </label>
+          <div class="lg-err" id="err" role="alert" hidden></div>
+          <button class="lg-go" id="go" type="submit" disabled>Entrar al panel</button>
+          <p class="lg-fine">Sesión local cifrada. Nada sale de tu servidor. Software libre (MIT), sin garantías.</p>
+        </form>
+      </div>
     </section>
-  </main>
+  </div>
 
-  <div class="boot fade" id="boot" hidden>
-    <span class="glowpulse"><span class="mark shine"></span></span>
-    <div class="word">NEPTUNE</div>
-    <div class="track"><i id="bar"></i></div>
-    <div class="cap" id="cap"></div>
+  <div class="boot fade" id="boot" role="status" hidden>
+    <span class="nx-glowpulse"><span class="nx-word" style="font-size:46px"><span class="mark"></span><b>Neptune</b><i>Client</i></span></span>
+    <div class="nx-bar"><i></i></div>
+    <div class="nx-cap" id="cap">Verificando sesión</div>
   </div>
 
   <script>
-    // ------------------------------------------------------------ login
     const pw = document.getElementById('pw');
-    document.getElementById('eye').onclick = () => { pw.type = pw.type === 'password' ? 'text' : 'password'; pw.focus(); };
+    const go = document.getElementById('go');
+    const err = document.getElementById('err');
+    const EYE = document.getElementById('eye').innerHTML;
+    const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M10.7 5.1A10 10 0 0 1 22 12a13 13 0 0 1-1.7 2.7M14.1 14.2a3 3 0 0 1-4.3-4.3M17.5 17.5A10 10 0 0 1 2 12a13 13 0 0 1 4.5-5.5M2 2l20 20"/></svg>';
+    pw.addEventListener('input', () => (go.disabled = !pw.value.trim()));
+    document.getElementById('eye').onclick = (e) => {
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      e.currentTarget.innerHTML = show ? EYE_OFF : EYE;
+      e.currentTarget.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      pw.focus();
+    };
     document.getElementById('f').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const err = document.getElementById('err');
-      const go = document.getElementById('go');
-      err.textContent = '';
+      err.hidden = true;
       go.disabled = true;
+      go.innerHTML = '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Entrando…';
       const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw.value }) }).catch(() => null);
       if (r && r.ok) return boot();
       go.disabled = false;
+      go.textContent = 'Entrar al panel';
       err.textContent = (r && (await r.json().catch(() => ({}))).error) || 'No se pudo conectar.';
+      err.hidden = false;
     });
-
-    // Boot screen: the trident with its light sweep and a thin progress bar.
+    // The NeptuneX splash, then the panel (which keeps it up until its data is in).
     function boot() {
       const b = document.getElementById('boot');
-      const caps = ['Verificando sesión', 'Leyendo estrategia', 'Conectando con Bitunix', 'Abriendo el Kit de Desarrollo'];
       b.hidden = false;
-      requestAnimationFrame(() => {
-        b.classList.remove('fade');
-        requestAnimationFrame(() => (document.getElementById('bar').style.width = '100%'));
-      });
-      caps.forEach((c, i) => setTimeout(() => (document.getElementById('cap').textContent = c + '…'), i * 650));
+      requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('fade')));
+      ['Verificando sesión', 'Leyendo el piloto automático', 'Abriendo Neptune Client'].forEach((c, i) => setTimeout(() => (document.getElementById('cap').textContent = c), i * 600));
       try { sessionStorage.setItem('neptune-boot', '1'); } catch {}
-      setTimeout(() => location.replace('/'), 2900);
+      setTimeout(() => location.replace('/'), 1500);
     }
-
-    // ------------------------------------------------------------ particle trident
-    (() => {
-      const cv = document.getElementById('fx');
-      if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const ctx = cv.getContext('2d');
-      const dpr = Math.min(2, devicePixelRatio || 1);
-      let W, H, pts = [], mouse = { x: -1e4, y: -1e4 };
-      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><mask id='m'><rect width='64' height='64' fill='#fff'/><g transform='rotate(-20 32 32)' fill='none' stroke='#000'><path d='M2 32a30 8.5 0 0 0 60 0' stroke-width='7'/><path d='M14 23.5h36M12.5 40h39' stroke-width='1.6'/></g></mask></defs><circle cx='32' cy='32' r='19.5' fill='#fff' mask='url(#m)'/><g transform='rotate(-20 32 32)' fill='none' stroke='#fff' stroke-width='2.6'><path d='M2 32a30 8.5 0 0 0 60 0'/><path d='M2 32a30 8.5 0 0 1 11.6-6.6M62 32a30 8.5 0 0 0-11.6-6.6'/></g></svg>`;
-      const img = new Image();
-      img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
-
-      let box = null;
-      function build() {
-        const r = cv.getBoundingClientRect();
-        if (r.width < 20 || r.height < 20) return false;
-        W = r.width; H = r.height;
-        cv.width = W * dpr; cv.height = H * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const size = Math.min(W * 0.62, H * 0.58);
-        const off = document.createElement('canvas');
-        off.width = off.height = Math.round(size);
-        const o = off.getContext('2d');
-        o.drawImage(img, 0, 0, size, size);
-        const data = o.getImageData(0, 0, off.width, off.height).data;
-        const ox = (W - size) / 2, oy = (H - size) / 2 - H * 0.03;
-        box = { ox, oy, k: size / 64 };
-        const step = Math.max(3, Math.round(size / 95));
-        const old = pts;
-        pts = [];
-        for (let y = 0; y < off.height; y += step)
-          for (let x = 0; x < off.width; x += step)
-            if (data[(y * off.width + x) * 4 + 3] > 128) {
-              const p = old[pts.length];
-              pts.push({
-                tx: ox + x + (Math.random() - 0.5) * step, ty: oy + y + (Math.random() - 0.5) * step,
-                x: p ? p.x : Math.random() * W, y: p ? p.y : H + Math.random() * H * 0.4,
-                vx: 0, vy: 0, s: Math.random() * 1.3 + 0.35, a: Math.random() * 0.6 + 0.25, ph: Math.random() * 6.28,
-              });
-            }
-        return true;
-      }
-      // The spark sweeps along the front of the ring, then around the planet (logo coords).
-      const routes = [
-        [[3.8, 42.3], [4.2, 43.0], [4.9, 43.6], [5.9, 44.1], [7.1, 44.5], [8.5, 44.8], [10.2, 45.0], [12.1, 45.0], [14.1, 44.9], [16.4, 44.7], [18.8, 44.3], [21.3, 43.9], [23.9, 43.3], [26.6, 42.6], [29.4, 41.8], [32.1, 41.0], [34.9, 40.0], [37.7, 38.9], [40.4, 37.8], [43.0, 36.7], [45.5, 35.5], [47.9, 34.2], [50.1, 32.9], [52.1, 31.7], [54.0, 30.4], [55.6, 29.1], [57.1, 27.9], [58.2, 26.7], [59.2, 25.6], [59.8, 24.5], [60.2, 23.5], [60.3, 22.6], [60.2, 21.7]],
-        [[16, 22], [32, 13], [48, 22], [51, 34], [44, 47], [32, 51], [20, 47], [13, 34], [16, 22]],
-      ];
-      function along(route, f) {
-        const seg = route.slice(1).map((p, i) => Math.hypot(p[0] - route[i][0], p[1] - route[i][1]));
-        let d = f * seg.reduce((a, b) => a + b, 0);
-        for (let i = 0; i < seg.length; i++) {
-          if (d <= seg[i]) { const q = d / seg[i]; return [route[i][0] + (route[i + 1][0] - route[i][0]) * q, route[i][1] + (route[i + 1][1] - route[i][1]) * q]; }
-          d -= seg[i];
-        }
-        return route.at(-1);
-      }
-
-      function frame(t) {
-        ctx.clearRect(0, 0, W, H);
-        // the spark: a bright head travelling along the ring
-        const cyc = t / 2200;
-        const [px, py] = along(routes[Math.floor(cyc) % routes.length], cyc % 1);
-        const sx = box.ox + px * box.k, sy = box.oy + py * box.k;
-        for (const p of pts) {
-          const dx = p.tx - p.x, dy = p.ty - p.y;
-          p.vx = (p.vx + dx * 0.012) * 0.86;
-          p.vy = (p.vy + dy * 0.012) * 0.86;
-          const mx = p.x - mouse.x, my = p.y - mouse.y, md = mx * mx + my * my;
-          if (md < 6400) { const f = (6400 - md) / 6400 * 2.2; p.vx += mx / Math.sqrt(md + 1) * f; p.vy += my / Math.sqrt(md + 1) * f; }
-          p.x += p.vx; p.y += p.vy;
-          const sd = Math.hypot(p.x - sx, p.y - sy);
-          const lit = Math.max(0, 1 - sd / 70);
-          const tw = 0.65 + 0.35 * Math.sin(t / 700 + p.ph);
-          ctx.globalAlpha = Math.min(1, p.a * tw + lit * 0.9);
-          ctx.fillStyle = '#fff';
-          ctx.fillRect(p.x, p.y, p.s + lit * 1.6, (p.s + lit * 1.6) * 0.55 + 0.4);
-        }
-        // glow of the spark
-        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 70);
-        g.addColorStop(0, 'rgba(255,255,255,.3)');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = g;
-        ctx.fillRect(sx - 70, sy - 70, 140, 140);
-        requestAnimationFrame(frame);
-      }
-      img.onload = () => { if (build()) requestAnimationFrame(frame); };
-      addEventListener('resize', () => build());
-      cv.parentElement.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; });
-      cv.parentElement.addEventListener('pointerleave', () => (mouse = { x: -1e4, y: -1e4 }));
-    })();
   </script>
 </body>
 </html>

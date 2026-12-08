@@ -13,8 +13,8 @@ function canonical(v) {
 }
 const compact = (body) => (body === undefined ? '' : JSON.stringify(canonical(body)));
 
-async function request({ method, path, query, body, creds }) {
-  const url = new URL(BASE + path);
+async function request({ method, path, query, body, creds, base = BASE }) {
+  const url = new URL(base + path);
   for (const [k, v] of Object.entries(query || {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
   const headers = { 'content-type': 'application/json', language: 'en-US' };
   if (creds) {
@@ -53,7 +53,29 @@ async function request({ method, path, query, body, creds }) {
 
 const pairCache = new Map();
 
+const closeCache = new Map();
+
 export const bitunix = {
+  /**
+   * The UID of the Bitunix account behind the API keys (the master account's for a
+   * sub-account key). Only the spot API has it: GET /api/spot/v1/user/info → data.uid.
+   */
+  async uid(creds) {
+    const d = await request({ method: 'GET', path: '/api/spot/v1/user/info', creds, base: 'https://openapi.bitunix.com' });
+    const uid = d?.uid ?? d?.userId;
+    if (uid === undefined || uid === null || uid === '') throw new Error('Bitunix no devolvió el UID de la cuenta');
+    return String(uid);
+  },
+  /** The last 48 hourly closes of a symbol, oldest first (public, cached 5 min). */
+  async closes(symbol) {
+    const hit = closeCache.get(symbol);
+    if (hit && Date.now() - hit.at < 300_000) return hit.c;
+    const data = await request({ method: 'GET', path: '/api/v1/futures/market/kline', query: { symbol, interval: '1h', limit: 48 } });
+    const c = (data || []).map((k) => [Number(k.time), Number(k.close)]).filter(([t, v]) => t && v > 0).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
+    closeCache.set(symbol, { at: Date.now(), c });
+    return c;
+  },
+
   /** { symbol: markPrice } for these symbols (public). */
   async prices(symbols) {
     if (!symbols.length) return {};
@@ -124,9 +146,8 @@ export const bitunix = {
         slPrice: String(sl),
         slStopType: 'MARK_PRICE',
         slOrderType: 'MARKET',
-        tpPrice: String(tp),
-        tpStopType: 'MARK_PRICE',
-        tpOrderType: 'MARKET',
+        // No final target when the strategy exits on its own (trailing): only the stop.
+        ...(tp != null ? { tpPrice: String(tp), tpStopType: 'MARK_PRICE', tpOrderType: 'MARKET' } : {}),
       },
     });
     return String(d?.orderId ?? '');
@@ -188,7 +209,7 @@ export const bitunix = {
       method: 'POST',
       path: '/api/v1/futures/tpsl/position/modify_order',
       creds,
-      body: { symbol, positionId, slPrice: String(sl), slStopType: 'MARK_PRICE', tpPrice: String(tp), tpStopType: 'MARK_PRICE' },
+      body: { symbol, positionId, slPrice: String(sl), slStopType: 'MARK_PRICE', ...(tp != null ? { tpPrice: String(tp), tpStopType: 'MARK_PRICE' } : {}) },
     });
   },
 

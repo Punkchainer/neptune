@@ -1,6 +1,6 @@
-# Neptune · Kit de desarrollo
+# Neptune Client
 
-**Neptune** es un kit **open source** (MIT) que ejecuta la **Estrategia 3K** en tu propio servidor. Recibe cada setup de la Plataforma por un webhook firmado y lo convierte en **una sola operación** en **Bitunix**, con tus take profits, tu break-even y tus límites. Arranca en **simulación**: opera en papel con precios reales y sin dinero hasta que tú decidas lo contrario.
+**Neptune Client** es un cliente **open source** (MIT) que ejecuta las señales de **Price Action**. No opera por su cuenta: solo abre lo que manda Price Action o lo que abres tú a mano. Corre en tu propio servidor, recibe por un webhook firmado las señales de las estrategias (**NeptuneX Trail**, la **Estrategia 3K** y cualquier estrategia nueva que llegue con su nombre) y las ejecuta en **Bitunix**: entrada, take profits parciales, break-even y cierre. Arranca en **simulación**: opera en papel con precios reales y sin dinero hasta que tú decidas lo contrario.
 
 > Proyecto de la comunidad PunkChainer. **No es un producto oficial de la Plataforma.** Es software educativo y se ofrece tal cual, sin garantías: tú decides si lo usas en real y eres el único responsable de tus operaciones y de tus claves. Operar con apalancamiento puede hacerte perder todo el margen. Empieza siempre en simulación.
 
@@ -15,7 +15,7 @@
   - [Paso 4 · Abre el puerto en el firewall del proveedor](#paso-4--abre-el-puerto-en-el-firewall-del-proveedor)
   - [Paso 5 · Entra al panel](#paso-5--entra-al-panel)
   - [Paso 6 · Conecta la Plataforma](#paso-6--conecta-la-plataforma)
-  - [Paso 7 · Configura tu estrategia y prueba](#paso-7--configura-tu-estrategia-y-prueba)
+  - [Paso 7 · Configura el piloto automático y prueba](#paso-7--configura-el-piloto-automático-y-prueba)
 - [Pasar a modo real (Bitunix)](#pasar-a-modo-real-bitunix)
 - [Mantenimiento](#mantenimiento)
 - [HTTPS con tu dominio (opcional)](#https-con-tu-dominio-opcional)
@@ -28,14 +28,18 @@
 
 ## Qué hace
 
-- **Solo acepta avisos firmados de la Plataforma.** Cada aviso se comprueba con una clave de firma (HMAC-SHA256) que Neptune crea solo. Nadie puede abrir operaciones enviando avisos falsos a tu IP.
-- **Una orden limit por setup, nunca repetida.** Cada setup entra con una orden **LIMIT** en su precio de entrada, con su stop y su objetivo. Aunque el aviso llegue dos veces o Neptune se reinicie, el setup se ejecuta una sola vez. Si la orden no se llena a tiempo, o la estrategia cierra el setup antes, se cancela.
-- **Hasta 5 take profits parciales.** Cada uno se mide en R (1R = la distancia de la entrada al stop) y cobra el % de la posición que elijas. Lo que queda se cierra en el objetivo del setup.
-- **Stop a break-even** después del TP que elijas, con un pequeño margen para comisiones, y **stop escalonado** opcional: tras cada TP, el stop sube al TP anterior.
-- **Filtros:** grados (CONF+, CONF, ENTRADA, WATCH), LONG o SHORT, monedas permitidas o excluidas.
-- **Tamaño:** margen fijo en USDT o riesgo en % del saldo, con tu apalancamiento y margen aislado o cruzado.
-- **Límites de seguridad:** máximo de operaciones activas, una por par, pérdida máxima del día en R y avisos caducados.
-- **Panel web:** resultado y curva, posiciones con su escalera de stop, TPs y objetivo en vivo, registro de cada acción y un **centro de ayuda completo** dentro del propio panel.
+- **Piloto automático.** La estrategia decide cada entrada y cada salida. Tú eliges solo cinco cosas: el **% de la cuenta** por operación, el **apalancamiento**, el **stop loss**, el **take profit** y el **break-even**. Cada una puede seguir a la estrategia o usar tu propio %.
+- **Varias estrategias.** NeptuneX Trail (TPs parciales y trailing hasta que la estrategia cierra), la Estrategia 3K y las nuevas: si llega una señal con un nombre de estrategia que no conoce, la registra y la sigue con tus ajustes.
+- **Solo acepta señales firmadas.** Cada aviso se comprueba con una clave HMAC-SHA256 que Neptune Client crea solo.
+- **Una operación por señal, nunca repetida.** Entrada limit al precio de la estrategia (con un 0,1 % de margen como máximo), con su stop y su objetivo en Bitunix. Se cancela si no se llena en 15 minutos o si la estrategia cierra antes.
+- **Sigue cada paso de la estrategia:** TPs parciales, break-even (tu stop pasa a tu entrada más comisiones) y cierre.
+- **Límites fijos de seguridad:** 5 operaciones a la vez, una por par, pérdida máxima del día del 10 % de la cuenta y señales caducadas a los 180 s.
+- **Panel web estilo NeptuneX Unified Trading:** saldo y P&L, rendimiento y curva, operaciones abiertas, actividad en vivo, resultado por estrategia e historial.
+- **Operaciones manuales:** un ticket con el par, Long/Short y todos los valores calculados con precios reales (entrada, cantidad, margen, stop, objetivo, break-even, pérdida al stop, ganancia al objetivo y ratio) antes de confirmar.
+- **Opera desde el chat:** escribe «abre SOL long», «short ETH» o «cierra BTC»; el chat enseña los números reales y solo envía la orden cuando pulsas Confirmar.
+- **Avisos por Telegram:** con tu propio bot, al abrir, cerrar, pasar a break-even y (opcional) en cada TP. La guía está en Ayuda › Avisos por Telegram.
+- **Gráficas por operación:** mini gráfico de 48 h en cada posición y un detalle con el gráfico, los niveles y la escalera de objetivos.
+- **Asistente:** conecta cualquier LLM compatible con OpenAI (OpenAI, OpenRouter, Ollama, vLLM, SGLang), con razonamiento en vivo («Thinking») y varias conversaciones. Por su cuenta nunca abre ni cierra nada.
 
 ---
 
@@ -143,15 +147,16 @@ Lo primero, cambia la contraseña: avatar (abajo a la izquierda) › **Cambiar c
 2. En la Plataforma, ve a **Configuración › Webhooks** y pulsa **Kit de Desarrollo**.
 3. Pega el código y pulsa **Conectar**.
 
-La Plataforma envía un aviso de prueba y, en unos segundos, Neptune pasa a **Conectada**. Desde ese momento los setups de la Estrategia 3K llegan solos.
+La Plataforma envía un aviso de prueba y, en unos segundos, Neptune pasa a **Conectada**. Desde ese momento las señales de las estrategias llegan solas.
 
 > El código lleva la dirección de tu Neptune y su clave de firma. **No lo compartas.** Si lo has compartido, pulsa **Generar uno nuevo** en Conexión y vuelve a conectarlo.
 
-### Paso 7 · Configura tu estrategia y prueba
+### Paso 7 · Configura el piloto automático y prueba
 
-1. En **Estrategia** elige grados, tamaño, take profits, break-even y límites. Pulsa **Guardar**.
-2. En **Conexión › Probar el flujo** pulsa **Lanzar setup de prueba**: verás una operación simulada en BTC en **Inicio**, con tus TPs y tu break-even.
-3. Deja Neptune en simulación unos días y mira cómo se comporta con setups reales.
+1. En **Piloto automático** elige el % de la cuenta, el apalancamiento, el stop, el take profit y el break-even (cada uno: el de la estrategia o tu %). Pulsa **Guardar**.
+2. En **Trading** pulsa **Señal de prueba**: verás una operación simulada de NeptuneX Trail en BTC, con sus TPs parciales.
+3. Deja Neptune Client en simulación unos días y mira cómo se comporta con señales reales.
+4. Opcional: en **Asistente** conecta tu LLM y pregúntale por tus operaciones.
 
 Toda la configuración está explicada en **Ayuda**, dentro del panel.
 
@@ -299,7 +304,8 @@ Para dejarlo siempre encendido, usa `systemd` o `pm2`.
 | Archivo | Qué hace |
 |---|---|
 | `src/server.mjs` | Servidor HTTP: webhook, sesión, API y archivos del panel. |
-| `src/engine.mjs` | Motor: filtros, tamaño, orden limit, TPs, break-even y cierres. |
+| `src/engine.mjs` | Piloto automático: estrategias, tamaño, orden limit, TPs, break-even y cierres. |
+| `src/llm.mjs` | Asistente: cualquier API de chat compatible con OpenAI, con el contexto del cliente. Solo lectura. |
 | `src/bitunix.mjs` | Cliente firmado de la API de futuros de Bitunix. |
 | `src/store.mjs` | Guardado en JSON con escrituras atómicas (`DATA_DIR`). |
 | `src/password.mjs` | Recuperar la contraseña del panel. |
@@ -316,24 +322,28 @@ La Plataforma envía `POST /webhook` con JSON y estas cabeceras:
 {
   "event": "threek",
   "id": "evt_…",
-  "sentAt": "2026-12-02T10:15:00Z",
-  "text": "Estrategia 3K · nuevo setup en BTCUSDT…",
+  "text": "NeptuneX · nueva entrada LONG en BTCUSDT…",
   "data": {
-    "status": "open",
-    "setupId": "…",
-    "pair": "BTCUSDT",
-    "coin": "BTC",
+    "kind": "open",
+    "strategy": "neptunex",
+    "setupId": "nx-BTCUSDT-1765190000000",
+    "symbol": "BTCUSDT",
     "side": "LONG",
-    "grade": "CONF",
-    "entry": 60000,
-    "sl": 59400,
-    "tp": 60600,
-    "openedAt": "2026-12-02T10:15:00Z"
+    "entry": 97000,
+    "sl": 95500,
+    "leverage": 10,
+    "tps": [
+      { "n": 1, "price": 98500, "share": 50 },
+      { "n": 2, "price": 101000, "share": 25 }
+    ]
   }
 }
 ```
 
-Al cerrarse el setup llega el mismo `setupId` con `"status": "closed"`. Los avisos con un `id` ya recibido se ignoran.
+- `kind`: `open`, `tp` (con `n`), `be` o `close`. El formato antiguo de la Estrategia 3K (`status: "open"` / `"closed"`, `pair`, `tp`) también vale.
+- `strategy`: `neptunex` (NeptuneX Trail), `3k` o el nombre de una estrategia nueva. Sin él, se deduce del formato.
+- `share`: el % del tamaño inicial que cierra cada TP. Si los TPs suman 100 %, el último es el objetivo final; si no, el resto lo cierra la estrategia con `close`.
+- Los avisos `tp`, `be` y `close` se emparejan por `setupId` o, si no viene, por par y lado. Los avisos con un `id` ya recibido se ignoran.
 
 Respuestas: `200` aceptado · `400` formato no reconocido · `401` firma inválida · `413` cuerpo de más de 64 KB.
 

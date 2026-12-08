@@ -8,41 +8,23 @@ export const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 export const DEFAULT_SETTINGS = {
-  // Master switch: when off, setups are logged but nothing is opened.
+  // Master switch: when off, signals are logged but nothing is opened.
   enabled: true,
   // 'paper' = simulated with live Bitunix prices; 'real' = orders on your Bitunix account.
   mode: 'paper',
   paperBalance: 1000,
-  // Filters
-  grades: ['CONF+', 'CONF', 'ENTRADA'],
-  sides: ['LONG', 'SHORT'],
-  coins: [], // only these (empty = all)
-  excludeCoins: [],
-  // Size
-  sizing: 'margin', // 'margin' (fixed USDT margin) | 'risk' (% of balance lost if the stop is hit)
-  marginUsdt: 10,
-  riskPct: 1,
-  leverage: 10,
-  marginMode: 'ISOLATION',
-  // Entry: LIMIT order at the setup's price; cancelled if not filled within these minutes.
-  entryExpiryMin: 30,
-  // Management
-  // Partial take-profits, in R from the real entry (up to 5). What is left closes at the
-  // setup's own target (or at the stop).
-  takeProfits: [
-    { r: 1, pct: 50 },
-    { r: 2, pct: 25 },
-  ],
-  // Stop to break-even (+ offset for fees) once this TP is hit (1 = after the first).
-  breakeven: { enabled: true, afterTp: 1, offsetPct: 0.05 },
-  // After each later TP, the stop climbs to the previous TP's price.
-  trailToPrevTp: false,
-  closeWithStrategy: true,
-  // Safety
-  maxOpen: 3,
-  maxAgeSec: 180,
-  maxDailyLossR: 3,
+  // Autopilot: the strategies drive every trade. The user only chooses these five.
+  accountPct: 5, // margin per trade, % of the balance
+  leverage: { auto: true, value: 10 }, // auto = the strategy's leverage
+  sl: { auto: true, pct: 2 }, // auto = the strategy's stop; else % of the price from the entry
+  tp: { auto: true, pct: 4 }, // auto = the strategy's take-profits and exits; else one target at % of the price
+  be: { mode: 'strategy', pct: 1 }, // strategy | percent (stop to entry once the price moved pct %) | off
+  // Assistant (any OpenAI-compatible API: OpenAI, OpenRouter, Ollama, vLLM, SGLang…). The key lives in secrets.
+  llm: { baseUrl: '', model: '' },
+  // Telegram alerts (the bot token lives in secrets): which events send a message.
+  telegram: { chatId: '', open: true, close: true, be: true, tp: false },
 };
+
 
 function file(name) {
   return path.join(DATA_DIR, `${name}.json`);
@@ -62,6 +44,16 @@ export function save(name, value, mode = 0o600) {
   fs.renameSync(tmp, file(name));
 }
 
+// Settings from before 2.0 (the customisable kit) to the autopilot ones.
+function migrate(old) {
+  if (!old || typeof old !== 'object') return {};
+  const out = { ...old };
+  if (typeof old.leverage === 'number') out.leverage = { auto: true, value: old.leverage };
+  if (old.breakeven && !old.be) out.be = { mode: old.breakeven.enabled === false ? 'off' : 'strategy', pct: 1 };
+  const keep = new Set(Object.keys(DEFAULT_SETTINGS));
+  return Object.fromEntries(Object.entries(out).filter(([k]) => keep.has(k)));
+}
+
 const merge = (base, over) => {
   const out = { ...base };
   for (const [k, v] of Object.entries(over || {})) {
@@ -71,7 +63,8 @@ const merge = (base, over) => {
 };
 
 export const db = {
-  settings: merge(DEFAULT_SETTINGS, load('settings', {})),
+  settings: merge(DEFAULT_SETTINGS, migrate(load('settings', {}))),
+  strategies: load('strategies', {}), // every strategy seen in a signal: name, first / last seen, signals
   secrets: load('secrets', {}),
   trades: load('trades', []),
   events: load('events', []),
@@ -92,9 +85,13 @@ if (!db.secrets.paSecret) {
 }
 
 export function saveSettings(next) {
-  db.settings = merge(DEFAULT_SETTINGS, next);
+  db.settings = merge(DEFAULT_SETTINGS, migrate(next));
   save('settings', db.settings);
   return db.settings;
+}
+
+export function saveStrategies() {
+  save('strategies', db.strategies);
 }
 
 export function saveSecrets(patch) {

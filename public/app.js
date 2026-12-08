@@ -1,30 +1,120 @@
-// Neptune dashboard (vanilla JS, no build). Live state over Server-Sent Events.
+// Neptune Client · dashboard (vanilla JS, no build). Live state over Server-Sent Events.
+// Looks and behaves like NeptuneX: Unified Trading with the "thinking" stream, the chat,
+// the settings panel, a folding sidebar and the phone menu.
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const num = (n, d = 2) => Math.abs(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
-const usd = (n) => `${n >= 0 ? '+' : '−'}${num(n)}`;
-const rr = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}R`;
-const fmtN = (v) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 8 });
-const cls = (n) => (n >= 0 ? 'up' : 'down');
-const pad = (n) => String(n).padStart(2, '0');
+const num = (n, d = 2) => Math.abs(Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+const usd = (n) => `${n >= 0 ? '+' : '−'}$${num(n)}`;
+const pctf = (n) => `${n >= 0 ? '+' : '−'}${num(n)}%`;
+const fmtN = (v) => (v == null ? '—' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 8 }));
+const tone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : '');
 const time = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const clock = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const day = (ms) => new Date(ms).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }).replace('.', '');
-const initials = (c) => String(c || '?').slice(0, 3);
+const ago = (ms) => {
+  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
+};
+const STRAT = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', phases: 'Pivot & Phases', manual: 'Manual' };
+const stratName = (k) => S?.strategies?.[k]?.name || STRAT[k] || String(k || 'Estrategia 3K');
+
+const I = {
+  blocks: '<svg viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+  retry: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
+  bot: '<svg viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>',
+  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="m6 3 14 9-14 9V3z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M14 4h4v16h-4zM6 4h4v16H6z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  zap: '<svg viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>',
+};
+// The NeptuneX "thinking" sparkle: 13 dots, each with its own rhythm.
+const THINK = `<span class="ai-think"><svg viewBox="0 0 24 24">${[[12, 3.2, 1.62, 1.7, 0.1], [17.6, 5.4, 1.25, 1.3, 0.9], [20.6, 10.6, 1.69, 2.1, 0.4], [19.4, 16.4, 1.25, 1.5, 1.3], [15, 20.3, 1.56, 1.9, 0.7], [9, 20.4, 1.25, 1.4, 0.2], [4.6, 16.6, 1.62, 2, 1.1], [3.3, 10.8, 1.25, 1.6, 0.5], [6.2, 5.6, 1.5, 1.8, 1.5], [12.8, 8.6, 1.12, 1.2, 0.3], [8.6, 12.6, 1.06, 1.45, 1], [15.6, 13, 1.12, 1.35, 0.6], [11.6, 15.8, 1, 1.75, 1.4]]
+  .map(([cx, cy, r, d, dl]) => `<circle cx="${cx}" cy="${cy}" r="${r}" style="animation-duration:${d}s;animation-delay:-${dl}s"/>`).join('')}</svg></span>`;
 
 let S = null;
-let view = 'panel';
-let draft = null; // unsaved strategy settings
+let view = 'trading';
+let draft = null; // unsaved settings while the panel is open
+let setTab = null; // open settings tab, or null
 let helpQ = '';
+let streamQ = '';
+let logQ = '';
+let lastEvId = null;
+// Chat history, NeptuneX style: several conversations kept in this browser, newest first.
+const CHATS_KEY = 'neptune-chats';
+let chats = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHATS_KEY) || 'null');
+    if (saved?.list) return saved;
+    const old = JSON.parse(localStorage.getItem('neptune-chat') || '[]'); // v2.0 single chat
+    return old.length ? { cur: 'c1', list: [{ id: 'c1', title: '', at: Date.now(), messages: old }] } : { cur: null, list: [] };
+  } catch { return { cur: null, list: [] }; }
+})();
+const curChat = () => chats.list.find((c) => c.id === chats.cur);
+let chatLog = curChat()?.messages || [];
+/** A short title: the first question, without the question marks and cut to a few words. */
+const chatTitle = (c) => {
+  if (c.title) return c.title;
+  const q = (c.messages.find((m) => m.role === 'user')?.content || '').replace(/\s+/g, ' ').replace(/^[¿¡\s]+|[?!.\s]+$/g, '').trim();
+  if (!q) return 'Chat nuevo';
+  const short = q.split(' ').slice(0, 5).join(' ');
+  const t = short.length > 30 ? `${short.slice(0, 29).trimEnd()}…` : short.length < q.length ? `${short}…` : short;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+function saveChats() {
+  chats.list = chats.list.filter((c) => c.messages.length).slice(0, 50);
+  try { localStorage.setItem(CHATS_KEY, JSON.stringify(chats)); localStorage.removeItem('neptune-chat'); } catch {}
+  chrome();
+}
+function newChat() {
+  chats.cur = null;
+  chatLog = [];
+  go('asistente');
+}
+function openChat(id) {
+  const c = chats.list.find((x) => x.id === id);
+  if (!c) return;
+  chats.cur = id;
+  chatLog = c.messages;
+  go('asistente');
+}
+function deleteChat(id) {
+  chats.list = chats.list.filter((c) => c.id !== id);
+  if (chats.cur === id) { chats.cur = null; chatLog = []; }
+  saveChats();
+  if (view === 'asistente') renderChat();
+}
+/** The conversation a new message goes into: created on the first message. */
+function ensureChat() {
+  let c = curChat();
+  if (!c) {
+    c = { id: `c${Date.now().toString(36)}`, title: '', at: Date.now(), messages: chatLog };
+    chats.list.unshift(c);
+    chats.cur = c.id;
+  }
+  return c;
+}
+let chatBusy = false;
+let chatAbort = null;
 
-async function api(method, path, body) {
-  const r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+async function api(method, path, body, signal) {
+  const r = await fetch(path, { method, signal, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) location.href = '/login';
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || 'Error');
   return d;
 }
-// The panel is usually opened over plain http://IP:8080, where browsers hide
-// navigator.clipboard (it needs HTTPS or localhost): fall back to a selected textarea.
+// The panel is usually opened over plain http, where browsers hide navigator.clipboard
+// (it needs HTTPS or localhost): fall back to a selected textarea.
 async function copyText(text) {
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -44,7 +134,6 @@ async function copyText(text) {
   ta.remove();
   toast(ok ? 'Copiado' : 'No se pudo copiar: selecciona el texto y cópialo a mano', !ok);
 }
-
 function toast(text, err = false) {
   const t = $('#toast');
   t.textContent = text;
@@ -55,323 +144,846 @@ function toast(text, err = false) {
 // Connection code for the Plataforma: "NEP-" + base64url({ u: webhook URL, s: signing key }).
 const connectCode = (u, sec) => 'NEP-' + btoa(JSON.stringify({ u, s: sec })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const lastHook = () => S.events.find((e) => e.kind === 'webhook');
+const unreal = (t) => (t.status === 'open' ? (t.side === 'LONG' ? t.last - t.entry : t.entry - t.last) * t.qtyOpen : 0);
+const marginOf = (t) => t.margin || (t.entry * t.qty) / (t.leverage || 1);
 
-// ------------------------------------------------------------------ pieces
+// ------------------------------------------------------------------ stream (NeptuneX feed)
+
+/** Level, source and css of an event, as NeptuneX labels its feed. */
+function evMeta(e) {
+  if (e.kind === 'webhook') return ['Señal', 'webhook', 'lv-signal'];
+  if (['open', 'fill', 'tp', 'be', 'close'].includes(e.level)) return ['Ejecución', 'trader', 'lv-exec'];
+  if (['skip', 'cancel', 'warn', 'error'].includes(e.level)) return ['Riesgo', 'protección', 'lv-risk'];
+  return ['Sistema', 'cliente', 'lv-sys'];
+}
+const evText = (e) => e.text || e.event || '';
+function evRows(list, q = '') {
+  const query = q.trim().toLowerCase();
+  const shown = query ? list.filter((e) => `${evText(e)} ${evMeta(e).join(' ')}`.toLowerCase().includes(query)) : list;
+  if (!shown.length) return `<div class="empty">${query ? 'Ningún evento coincide con la búsqueda.' : 'Aún no hay eventos en el stream.'}</div>`;
+  return shown.map((e) => {
+    const [lv, src, cls] = evMeta(e);
+    return `<div class="ev"><div class="ev-top"><span class="ev-lv ${cls}">${lv}</span><span class="ev-src">${src}</span><span class="ev-t">${clock(e.at)}</span></div><p>${esc(evText(e))}</p></div>`;
+  }).join('');
+}
+function thinkBar() {
+  const e = S.events[0];
+  const fresh = e && e.id !== lastEvId;
+  lastEvId = e?.id;
+  return `<button class="think-bar" data-stream>
+    <span class="tb-ic">${I.blocks}</span>
+    <span class="tb-line"><span class="tb-word shimmer">Thinking</span><span class="tb-msg${fresh ? ' in' : ''}">${e ? esc(evText(e)) : 'Esperando señales de las estrategias…'}</span></span>
+    <span class="open-stream">Abrir stream</span>
+  </button>`;
+}
+function renderStream() {
+  const box = $('#stream');
+  if (!$('#streamList', box)) {
+    box.innerHTML = `<div class="stream-box">
+      <div class="stream-h"><div><div class="k">Stream unificado</div><h2>Stream en vivo</h2>
+        <p>Todo lo que pasa en tu Neptune Client en un solo sitio: señales de las estrategias, ejecuciones en Bitunix y protecciones.</p>
+        <div class="stream-pills"><span id="streamCount"></span><span>Señales + Trader + Protección</span></div></div>
+        <button class="round-x" data-stream-close aria-label="Cerrar">${I.x}</button></div>
+      <div class="stream-body">
+        <label class="search">${I.search}<input id="streamQ" placeholder="Filtrar eventos del stream…" value="${esc(streamQ)}" autocomplete="off" /></label>
+        <div id="streamList"></div>
+      </div></div>`;
+  }
+  $('#streamCount').textContent = `${S.events.length} eventos`;
+  $('#streamList').innerHTML = evRows(S.events, streamQ);
+}
+
+// ------------------------------------------------------------------ Unified Trading
 
 function curveSvg(points) {
   if (points.length < 2) return '<div class="empty">La curva aparece con las primeras operaciones cerradas.</div>';
-  const w = 600, h = 150, pd = 10;
+  const w = 900, h = 190, pd = 12;
   const ys = points.map((p) => p[1]);
   const min = Math.min(0, ...ys), max = Math.max(0, ...ys);
   const x = (i) => (i / (points.length - 1)) * w;
   const y = (v) => h - pd - ((v - min) / (max - min || 1)) * (h - pd * 2);
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
-  const col = ys.at(-1) >= 0 ? '#34d399' : '#f87171';
   return `<svg class="curve" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-    <defs><linearGradient id="cf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
-    ${[0.25, 0.5, 0.75].map((f) => `<line x1="0" x2="${w}" y1="${h * f}" y2="${h * f}" stroke="rgba(255,255,255,.05)"/>`).join('')}
-    <line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(255,255,255,.25)" stroke-dasharray="2 4"/>
-    <path d="${d}L${w},${h}L0,${h}Z" fill="url(#cf)"/>
-    <path d="${d}" fill="none" stroke="${col}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
+    <defs><linearGradient id="cf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#29bfff" stop-opacity=".16"/><stop offset="1" stop-color="#29bfff" stop-opacity="0"/></linearGradient></defs>
+    <line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(255,255,255,.18)" stroke-dasharray="2 5"/>
+    <path d="${d}L${w},${h}L0,${h}Z" fill="url(#cf)" stroke="none"/>
+    <path d="${d}" fill="none" stroke="#29bfff" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+const pill = (label, value, cls = '') => `<span class="pill ${cls}">${label} <b>${value}</b></span>`;
+const tile = (label, value, cls = '') => `<div class="tile"><div class="k">${label}</div><div class="v ${cls}">${value}</div></div>`;
+
+// The performance chart starts closed; the choice is remembered in this browser.
+let chartOpen = (() => { try { return localStorage.getItem('nc-chart') === 'open'; } catch { return false; } })();
+
+// 48 h of hourly closes per symbol (Bitunix, through the client), refreshed every 5 min.
+const sparks = {};
+let sparkAt = 0;
+let sparkKey = '';
+function loadSparks() {
+  const syms = [...new Set(S.trades.filter((t) => t.status === 'open' || t.status === 'pending').map((t) => t.symbol))].sort();
+  const key = syms.join(',');
+  if (!syms.length || (key === sparkKey && Date.now() - sparkAt < 300_000)) return;
+  sparkKey = key;
+  sparkAt = Date.now();
+  api('GET', `/api/closes?symbols=${encodeURIComponent(key)}`).then((d) => { Object.assign(sparks, d); rerenderSoft(); }).catch(() => {});
+}
+const movePct = (t) => (t.entry ? ((t.last - t.entry) / t.entry) * 100 * (t.side === 'SHORT' ? -1 : 1) : 0);
+const fmtP = (t, v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: Math.min(t?.priceDecimals ?? 2, 6), maximumFractionDigits: Math.min(t?.priceDecimals ?? 6, 6) }));
+const shortP = (v) => { const n = Number(v); const a = Math.abs(n); return n.toLocaleString('en-US', { maximumFractionDigits: a >= 1000 ? 1 : a >= 1 ? 4 : 6 }); };
+
+/** NeptuneX mini chart: a white line fading in from the left, a dot on the live price. */
+function sparkline(closes, live, w = 96, h = 30) {
+  const v = [...(closes || [])];
+  if (live) v.push(live);
+  if (v.length < 2) return `<svg width="${w}" height="${h}"></svg>`;
+  const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || hi * 0.01 || 1, pad = 4;
+  const pts = v.map((x, i) => [(i / (v.length - 1)) * (w - pad * 2) + pad, pad + (1 - (x - lo) / span) * (h - pad * 2)]);
+  const id = `sp${Math.random().toString(36).slice(2, 8)}`;
+  const [lx, ly] = pts.at(-1);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient></defs>
+    <path d="${pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')}" fill="none" stroke="url(#${id})" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${lx}" cy="${ly}" r="2.6" fill="#fff"/></svg>`;
+}
+
+/** NeptuneX trade chart: the closes as a glowing white line ending on a breathing dot, every level tagged on the right axis. */
+function tradeChart(closes, live, levels, W, H = 240) {
+  const series = [...(closes || [])];
+  if (live) series.push(live);
+  if (W < 200 || series.length < 2) return `<div class="tc-empty" style="height:${H}px">Cargando el precio de las últimas 48 h…</div>`;
+  const AX = W < 420 ? 104 : 128;
+  const marks = levels.filter((l) => Number.isFinite(l.value) && l.value > 0);
+  const all = [...series, ...marks.map((l) => l.value)];
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.01;
+  lo -= pad; hi += pad;
+  const pw = W - AX;
+  const X = (i) => 6 + (i / (series.length - 1)) * (pw - 18);
+  const Y = (v) => 10 + (1 - (v - lo) / (hi - lo)) * (H - 20);
+  const d = series.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const last = series.at(-1);
+  const ex = X(series.length - 1), ey = Y(last);
+  const tags = [...marks.map((l) => ({ y: Y(l.value), text: `${l.label}  ${shortP(l.value)}`, color: l.color })), { y: ey, text: shortP(last), pill: true }].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < tags.length; i++) tags[i].y = Math.max(tags[i].y, tags[i - 1].y + 20);
+  const over = tags.length ? tags.at(-1).y - (H - 8) : 0;
+  if (over > 0) { tags.forEach((t) => (t.y -= over)); for (let i = tags.length - 2; i >= 0; i--) tags[i].y = Math.min(tags[i].y, tags[i + 1].y - 20); }
+  tags.forEach((t) => (t.y = Math.max(10, t.y)));
+  const mono = 'font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12"';
+  return `<svg width="${W}" height="${H}" class="tc">
+    <defs><linearGradient id="tcl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${pw}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".15"/><stop offset=".6" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff"/></linearGradient>
+      <linearGradient id="tca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <filter id="tcg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    ${[0.2, 0.4, 0.6, 0.8].map((f) => `<line x1="0" x2="${pw}" y1="${10 + f * (H - 20)}" y2="${10 + f * (H - 20)}" stroke="#fff" stroke-opacity=".035"/>`).join('')}
+    ${marks.map((l) => `<line x1="0" x2="${pw}" y1="${Y(l.value)}" y2="${Y(l.value)}" stroke="${l.color}" stroke-opacity=".55" stroke-dasharray="4 4"/>`).join('')}
+    <path d="${d} L${ex.toFixed(1)},${H} L${X(0).toFixed(1)},${H} Z" fill="url(#tca)"/>
+    <path d="${d}" pathLength="1" fill="none" stroke="url(#tcl)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" filter="url(#tcg)" class="${tradeChart.drawn ? '' : 'tc-draw'}"/>
+    <circle cx="${ex}" cy="${ey}" r="4" fill="#fff" class="tc-ring"/><circle cx="${ex}" cy="${ey}" r="3" fill="#fff" filter="url(#tcg)"/>
+    <line x1="${ex}" x2="${pw}" y1="${ey}" y2="${ey}" stroke="#fff" stroke-opacity=".3" stroke-dasharray="1 3"/>
+    <line x1="${pw}" x2="${pw}" y1="0" y2="${H}" stroke="#fff" stroke-opacity=".07"/>
+    ${tags.map((t) => (t.pill
+      ? `<rect x="${pw + 4}" y="${t.y - 10}" width="${AX - 6}" height="20" rx="10" fill="#fff"/><text x="${pw + 12}" y="${t.y + 4}" fill="#000" font-weight="700" ${mono}>${t.text}</text>`
+      : `<rect x="${pw + 4}" y="${t.y - 10}" width="${AX - 6}" height="20" rx="10" fill="#000" stroke="${t.color}" stroke-opacity=".45"/><text x="${pw + 12}" y="${t.y + 4}" fill="${t.color}" font-weight="600" ${mono}>${esc(t.text)}</text>`)).join('')}
   </svg>`;
 }
 
+/** NeptuneX target ladder: SL · entry · TP1 · TP2 on one track, the live price riding on it, the move still needed. */
 function ladder(t) {
-  const long = t.side === 'LONG';
-  const lv = [{ k: 'SL', v: t.sl }, { k: 'Entrada', v: t.entry }, ...t.tps.map((x, i) => ({ k: `TP${i + 1}`, v: x.price, done: x.done })), { k: 'Objetivo', v: t.tp }];
-  if (t.stop !== t.sl) lv.push({ k: 'SL↑', v: t.stop, done: true });
-  const lo = Math.min(...lv.map((l) => l.v), t.last), hi = Math.max(...lv.map((l) => l.v), t.last);
-  const pos = (v) => 3 + (long ? (v - lo) / (hi - lo || 1) : 1 - (v - lo) / (hi - lo || 1)) * 94;
-  const marks = lv.map((l) => ({ ...l, x: pos(l.v) })).sort((a, b) => a.x - b.x);
-  marks.forEach((l, i) => (l.low = i > 0 && l.x - marks[i - 1].x < 8 && !marks[i - 1].low));
-  return `<div class="ladder"><div class="lrail"></div>
-    ${marks.map((l) => `<div class="mk${l.done ? ' done' : ''}${l.low ? ' low' : ''}" style="left:${l.x}%">${l.low ? '<i></i>' : ''}${esc(l.k)}${l.low ? '' : '<i></i>'}</div>`).join('')}
-    <div class="now" style="left:${pos(t.last)}%" title="${esc(t.last)}"></div></div>`;
-}
-
-const unreal = (t) => (t.status === 'open' ? (t.side === 'LONG' ? t.last - t.entry : t.entry - t.last) * t.qtyOpen : 0);
-
-function exits() {
-  const done = S.trades.filter((t) => t.status === 'closed' || t.status === 'cancelled');
-  const c = { objetivo: 0, tps: 0, be: 0, stop: 0, none: 0 };
-  for (const t of done) {
-    if (t.status === 'cancelled') { c.none++; continue; }
-    if (t.fills.some((f) => /^TP/.test(f.why))) c.tps++;
-    const w = t.exitReason || '';
-    if (w.startsWith('objetivo')) c.objetivo++;
-    else if (w === 'break-even' || w === 'stop movido') c.be++;
-    else if (w.startsWith('stop')) c.stop++;
-  }
-  return { c, total: done.length };
-}
-
-function feedRows(list) {
-  return list.length
-    ? list.map((e) => `<div class="ev"><span class="t">${time(e.at)}</span><span class="lv ${esc(e.kind === 'webhook' ? 'webhook' : e.level)}"></span><span class="tx">${esc(e.text || e.event)}</span></div>`).join('')
-    : '<div class="empty">Aquí verás cada aviso recibido y cada acción</div>';
-}
-
-// ------------------------------------------------------------------ views
-
-function panel() {
-  const st = S.stats;
-  const act = S.trades.filter((t) => t.status === 'open' || t.status === 'pending');
-  const closed = S.trades.filter((t) => t.status === 'closed' || t.status === 'cancelled');
-  const live = act.reduce((s, t) => s + unreal(t) + t.realized, 0);
-  const { c, total } = exits();
-  const bars = [['◎', 'Objetivo', c.objetivo], ['◇', 'TP cobrado', c.tps], ['=', 'Break-even', c.be], ['×', 'Stop', c.stop], ['○', 'No entró', c.none]];
-  const maxB = Math.max(1, ...bars.map((b) => b[2]));
-  const open = act.filter((t) => t.status === 'open').length;
-  const pend = act.length - open;
-  const free = Math.max(0, S.settings.maxOpen - act.length);
-  const seg = (n, label, bg, txt, lc) => (n ? `<div class="seg" style="flex:${n}"><div class="sb" style="background:${bg};color:${txt}">${pad(n)}</div><div class="sl" style="color:${lc}">${label}</div></div>` : '');
-  const hook = lastHook();
-
-  return `
-  <div class="page-head"><h1>Kit de Desarrollo <span class="live-badge"><span class="dot live"></span>${S.settings.enabled ? 'En vivo' : 'En pausa'}</span></h1>
-    <p>Cada setup de la Estrategia 3K entra con <b>una orden limit</b> en su precio, una sola vez. <span class="mut">TPs parciales, break-even y stop gestionados en Bitunix.</span></p></div>
-  ${!S.secrets.paSecret ? `<div class="notice">Falta conectar el webhook: en 03 Conexión pega tu clave whsec_…</div>` : ''}
-  ${!S.settings.enabled ? `<div class="notice">Neptune está en pausa: registra los setups pero no abre operaciones.</div>` : ''}
-
-  <section class="panel hero lit">
-    <div class="ghost" aria-hidden="true">OPEN SOURCE</div>
-    <div class="hero-in">
-      <div>
-        <div class="eyebrow">Resultado ${S.settings.mode === 'real' ? 'real' : 'simulado'} · ${st.trades} operaciones cerradas</div>
-        <div class="bignum ${cls(st.pnl)}">${usd(st.pnl)}<small>USDT</small></div>
-        <div class="mut" style="margin-top:8px">${act.length ? `En curso <b class="${cls(live)}">${usd(live)}</b> · ` : ''}${S.settings.mode === 'paper' ? `saldo simulado <b class="up">${num(S.settings.paperBalance)}</b> USDT` : 'cuenta de Bitunix'}</div>
-        <div class="kpis tnum">
-          <div><div class="k">Total R</div><div class="v ${cls(st.r)}">${rr(st.r)}</div></div>
-          <div><div class="k">Acierto</div><div class="v">${Math.round(st.winRate * 100)}%</div></div>
-          <div><div class="k">Activas</div><div class="v">${pad(act.length)}<span class="dim">/${pad(S.settings.maxOpen)}</span></div></div>
-          <div><div class="k">Hoy</div><div class="v ${cls(st.todayR)}">${rr(st.todayR)}</div></div>
-        </div>
-      </div>
-      <div class="box">
-        <div class="ph"><b>05 salidas</b><span class="rng">${pad(total)} ops</span></div>
-        <div class="bars">${bars.map(([ic, k, n], i) => `
-          <div class="bar${i === 0 ? ' sel' : ''}"><span class="ic">${ic}</span><span>${k}</span><span class="track"><span class="fill" style="width:${(n / maxB) * 100}%"></span></span><span class="n">${n}</span></div>`).join('')}
-        </div>
-        <div style="padding:0 12px 12px">${curveSvg(st.curve)}</div>
-      </div>
+  const short = t.side === 'SHORT';
+  const stops = [
+    ...(t.stop ? [{ key: 'SL', value: t.stop, color: '#ff8a8a' }] : []),
+    { key: 'Entrada', value: t.entry, color: '#e5e5e5' },
+    ...t.tps.map((x, i) => ({ key: `TP${x.n ?? i + 1}`, value: x.price, color: '#7ee0a3', done: x.done })),
+    ...(t.tp && !t.tps.some((x) => x.price === t.tp) ? [{ key: 'Objetivo', value: t.tp, color: '#7ee0a3' }] : []),
+  ].filter((x) => Number.isFinite(x.value) && x.value > 0);
+  if (stops.length < 2) return '';
+  const sg = (v) => (short ? -v : v);
+  const lo = Math.min(...stops.map((x) => sg(x.value))), hi = Math.max(...stops.map((x) => sg(x.value)));
+  const at = (v) => Math.max(0, Math.min(1, (sg(v) - lo) / (hi - lo || 1)));
+  const lp = t.last ? at(t.last) : null, ep = at(t.entry);
+  const move = (v) => (t.last ? ((v - t.last) / t.last) * 100 * (short ? -1 : 1) : null);
+  const lastOnRow = [];
+  const placed = stops.map((x) => ({ x, pos: at(x.value) })).sort((a, b) => a.pos - b.pos).map((it) => {
+    let row = 0;
+    while (lastOnRow[row] !== undefined && it.pos - lastOnRow[row] < 0.16) row++;
+    lastOnRow[row] = it.pos;
+    return { ...it, row };
+  });
+  const rows = Math.max(1, lastOnRow.length);
+  return `<div class="lad">
+    <div class="lad-h"><span>Objetivos</span><span>${short ? 'Short' : 'Long'} · movimiento que falta desde el precio actual</span></div>
+    <div class="lad-track">
+      ${lp !== null ? `<div class="lad-fill ${lp >= ep ? 'up' : 'down'}" style="left:${Math.min(ep, lp) * 100}%;width:${Math.abs(lp - ep) * 100}%"></div>` : ''}
+      ${stops.map((x) => `<span class="lad-stop" style="left:${at(x.value) * 100}%;border-color:${x.color}${x.done ? `;background:${x.color}` : ''}"></span>`).join('')}
+      ${lp !== null ? `<span class="lad-live" style="left:${lp * 100}%"><i></i><b></b></span>` : ''}
     </div>
-  </section>
-
-  <section class="panel strip">
-    <div class="lab">Cupo de posiciones<b>${pad(act.length)} de ${pad(S.settings.maxOpen)} en uso</b></div>
-    <div class="segs">
-      ${seg(open, 'Abiertas', '#34d399', '#052e1c', '#6ee7b7')}
-      ${seg(pend, 'Limit pendiente', '#f59e0b', '#3b2203', '#fcd34d')}
-      ${seg(free, 'Libre', '#2b2b2b', '#a3a3a3', '#8a8a8a')}
+    <div class="lad-labels" style="height:${rows * 58}px">
+      ${placed.map(({ x, pos, row }) => {
+        const al = pos < 0.08 ? 'l' : pos > 0.92 ? 'r' : 'c';
+        const m = move(x.value);
+        return `<div class="lad-l ${al}" style="left:${pos * 100}%;top:${row * 58}px"><div class="lad-k" style="color:${x.color}">${x.key}${x.done ? ' ✓' : ''}</div><div class="lad-p">${shortP(x.value)}</div>${x.key !== 'Entrada' && m !== null ? `<div class="lad-m">${m >= 0 ? '+' : ''}${m.toFixed(2)}%</div>` : ''}</div>`;
+      }).join('')}
     </div>
-  </section>
-
-  <div class="grid c-main" style="margin-top:12px">
-    <section class="panel">
-      <div class="ph"><b>Posiciones activas</b><span>${S.settings.mode === 'real' ? 'real' : 'simulación'}</span><span class="rng">${act.length ? `01–${pad(act.length)}` : '00'}</span></div>
-      <div class="rows">${act.length ? act.map((t, i) => `
-        <div class="r${i === 0 ? ' sel' : ''}">
-          <span class="av${t.status === 'open' ? ' fill' : ''}">${esc(initials(t.coin))}</span>
-          <div style="min-width:0">
-            <div class="rt"><span class="num">${pad(i + 1)}</span><span class="nm">${esc(t.coin)}</span>
-              <span class="side ${t.side}">${t.side === 'LONG' ? '△' : '▽'} ${t.side}</span><span class="tag">${esc(t.grade)}</span><span class="tag">${t.leverage}x</span>
-              ${t.status === 'pending' ? `<span class="tag wait">limit · caduca ${time(t.expiresAt)}</span>` : ''}</div>
-            ${ladder(t)}
-            <div class="rl">Entrada ${t.entry} · SL ${t.stop} · Obj. ${t.tp} · Tamaño ${t.status === 'pending' ? 0 : t.qtyOpen}/${t.qty} · Cobrado ${usd(t.realized)} · desde ${time(t.openedAt)}</div>
-          </div>
-          <div class="rr"><div class="pnl ${cls(unreal(t) + t.realized)}">${usd(unreal(t) + t.realized)}</div><div class="dim" style="margin:2px 0 8px">USDT</div>
-            <button class="btn sm" data-close-trade="${t.id}">${t.status === 'pending' ? 'Cancelar' : 'Cerrar'}</button></div>
-        </div>`).join('') : '<div class="empty">Sin operaciones activas · Neptune espera el próximo setup</div>'}</div>
-    </section>
-
-    <section class="panel">
-      <div class="ph"><b>Registro en vivo</b><span class="rng">${hook ? `último aviso ${time(hook.at)}` : 'sin avisos'}</span></div>
-      <div class="feed scroll" style="max-height:420px">${feedRows(S.events.slice(0, 40))}</div>
-    </section>
-  </div>
-
-  <section class="panel" style="margin-top:12px">
-    <div class="ph"><b>Historial</b><span class="rng">${closed.length ? `01–${pad(Math.min(40, closed.length))}` : '00'}</span></div>
-    <div class="rows">${closed.length ? closed.slice(0, 40).map((t, i) => `
-      <div class="r">
-        <span class="av">${esc(initials(t.coin))}</span>
-        <div><div class="rt"><span class="num">${pad(i + 1)}</span><span class="nm">${esc(t.coin)}</span><span class="side ${t.side}">${t.side === 'LONG' ? '△' : '▽'} ${t.side}</span><span class="tag">${t.mode === 'real' ? 'real' : 'sim'}</span></div>
-          <div class="rd">${esc(t.exitReason || '')} <span class="dim">· ${day(t.closedAt || t.createdAt)} ${time(t.closedAt || t.createdAt)}</span></div></div>
-        <div class="rr">${t.status === 'cancelled' ? '<div class="dim">no entró</div>' : `<div class="pnl ${cls(t.realized)}">${usd(t.realized)}</div><div class="${cls(t.r)}">${rr(t.r)}</div>`}</div>
-      </div>`).join('') : '<div class="empty">Aún no hay operaciones cerradas</div>'}</div>
-  </section>`;
-}
-
-const tg = (on, key) => `<button class="tg${on ? ' on' : ''}" data-tg="${key}" type="button" aria-pressed="${on}"></button>`;
-const chips = (all, sel, key) => `<div class="chips">${all.map((v) => `<button type="button" class="chip${sel.includes(v) ? ' on' : ''}" data-chip="${key}" data-val="${v}">${v}</button>`).join('')}</div>`;
-const ph = (n, title, extra = '') => `<div class="ph"><span class="dim">${n}</span><b>${title}</b><span class="rng">${extra}</span></div>`;
-
-function ajustes() {
-  const s = draft;
-  const total = s.takeProfits.reduce((n, x) => n + Number(x.pct || 0), 0);
-  return `
-  <div class="page-head"><h1>Estrategia</h1><p>Cómo opera Neptune con los setups de la Estrategia 3K. <span class="mut">Los cambios valen para los setups nuevos.</span></p></div>
-  <div class="grid c2" style="margin-top:14px">
-    <section class="panel">${ph('01', 'Qué setups abre', s.enabled ? 'activo' : 'en pausa')}
-      <div class="pb">
-        <div class="opt"><div class="tx"><b>Neptune activo</b><span>En pausa registra los setups pero no abre nada.</span></div>${tg(s.enabled, 'enabled')}</div>
-        <div class="field" style="margin-top:12px"><span class="lbl">Grados</span>${chips(['CONF+', 'CONF', 'ENTRADA', 'WATCH'], s.grades, 'grades')}</div>
-        <div class="field"><span class="lbl">Lados</span>${chips(['LONG', 'SHORT'], s.sides, 'sides')}</div>
-        <div class="field"><label>Solo estas monedas · vacío = todas</label><input class="input" data-f="coins" value="${esc(s.coins.join(', '))}" placeholder="BTC, ETH, SOL" /></div>
-        <div class="field"><label>Excluir monedas</label><input class="input" data-f="excludeCoins" value="${esc(s.excludeCoins.join(', '))}" placeholder="PEPE" /></div>
-      </div>
-    </section>
-
-    <section class="panel">${ph('02', 'Tamaño', s.sizing === 'risk' ? `${s.riskPct}% riesgo` : `${s.marginUsdt} USDT`)}
-      <div class="pb">
-        <div class="field"><span class="lbl">Cálculo del tamaño</span>${chips(['Margen fijo', 'Riesgo %'], [s.sizing === 'risk' ? 'Riesgo %' : 'Margen fijo'], 'sizing')}</div>
-        ${s.sizing === 'risk'
-          ? `<div class="field"><label>Riesgo por operación · % del saldo si toca el stop</label><input class="input" type="number" step="0.1" data-f="riskPct" value="${s.riskPct}" /></div>`
-          : `<div class="field"><label>Margen por operación · USDT</label><input class="input" type="number" step="1" data-f="marginUsdt" value="${s.marginUsdt}" /></div>`}
-        <div class="grid c2" style="gap:10px">
-          <div class="field"><label>Apalancamiento</label><input class="input" type="number" min="1" max="125" data-f="leverage" value="${s.leverage}" /></div>
-          <div class="field"><label>Margen</label><select class="input" data-f="marginMode"><option value="ISOLATION"${s.marginMode === 'ISOLATION' ? ' selected' : ''}>Aislado</option><option value="CROSS"${s.marginMode === 'CROSS' ? ' selected' : ''}>Cruzado</option></select></div>
-        </div>
-        <div class="field"><label>Saldo de la simulación · USDT</label><input class="input" type="number" data-f="paperBalance" value="${s.paperBalance}" /></div>
-      </div>
-    </section>
-
-    <section class="panel lit">${ph('03', 'Take profits', `${pad(s.takeProfits.length)}/05`)}
-      <div class="pb">
-        <p class="hint" style="margin:0 0 12px">Cada TP se mide en R desde tu entrada (1R = distancia al stop) y cobra el % de la posición que elijas. En real son órdenes limit reduce-only. El resto se cierra en el objetivo del setup.</p>
-        <div class="tp-row" style="margin-bottom:4px"><span></span><span class="lbl">Distancia · R</span><span class="lbl">% de cobro</span><span></span></div>
-        ${s.takeProfits.map((x, i) => `
-          <div class="tp-row"><span class="n">TP${i + 1}</span>
-            <input class="input sm" type="number" step="0.1" min="0.1" data-tp="${i}" data-k="r" value="${x.r}" />
-            <input class="input sm" type="number" step="1" min="1" max="100" data-tp="${i}" data-k="pct" value="${x.pct}" />
-            <button class="btn sm" data-tp-del="${i}" type="button" title="Quitar" style="padding:0;justify-content:center">×</button></div>`).join('')}
-        <div class="alloc">${s.takeProfits.map((x) => `<i style="flex:${x.pct}"></i>`).join('')}${total < 100 ? `<i class="rest" style="flex:${100 - total}"></i>` : ''}</div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          ${s.takeProfits.length < 5 ? '<button class="btn sm" id="tpAdd" type="button">+ Añadir TP</button>' : ''}
-          <span class="hint">Cobras <b class="up">${total}%</b> en los TP · ${Math.max(0, 100 - total)}% va al objetivo${total > 100 ? ' · <b class="up">máximo 100%</b>' : ''}</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel">${ph('04', 'Proteger la operación')}
-      <div class="pb">
-        <div class="opt"><div class="tx"><b>Stop a break-even</b><span>Mueve el stop a tu entrada, más un margen para comisiones.</span></div>${tg(s.breakeven.enabled, 'breakeven.enabled')}</div>
-        <div class="grid c2" style="gap:10px;margin-top:6px">
-          <div class="field"><label>Después del TP n.º</label><input class="input" type="number" min="1" max="5" data-f="breakeven.afterTp" value="${s.breakeven.afterTp}" /></div>
-          <div class="field"><label>Margen comisiones · %</label><input class="input" type="number" step="0.01" data-f="breakeven.offsetPct" value="${s.breakeven.offsetPct}" /></div>
-        </div>
-        <div class="opt"><div class="tx"><b>Stop escalonado</b><span>Tras cada TP, el stop sube al TP anterior.</span></div>${tg(s.trailToPrevTp, 'trailToPrevTp')}</div>
-        <div class="opt"><div class="tx"><b>Cerrar con la estrategia</b><span>Si la Estrategia 3K cierra el setup, cierro lo que quede.</span></div>${tg(s.closeWithStrategy, 'closeWithStrategy')}</div>
-      </div>
-    </section>
-
-    <section class="panel">${ph('05', 'Límites de seguridad')}
-      <div class="pb">
-        <div class="grid c2" style="gap:10px">
-          <div class="field"><label>Máx. operaciones activas</label><input class="input" type="number" min="1" data-f="maxOpen" value="${s.maxOpen}" /></div>
-          <div class="field"><label>Pérdida máx. del día · R</label><input class="input" type="number" step="0.5" data-f="maxDailyLossR" value="${s.maxDailyLossR}" /></div>
-          <div class="field"><label>Aviso caducado tras · s</label><input class="input" type="number" data-f="maxAgeSec" value="${s.maxAgeSec}" /></div>
-          <div class="field"><label>Limit sin llenar · cancelar tras min</label><input class="input" type="number" data-f="entryExpiryMin" value="${s.entryExpiryMin}" /></div>
-        </div>
-        <p class="hint" style="margin:0">Cada setup entra con una sola orden limit en su precio. Si no se llena a tiempo, o la estrategia cierra el setup, se cancela.</p>
-      </div>
-    </section>
-  </div>
-  <div class="savebar">
-    <button class="btn pri" id="save">Guardar estrategia</button>
-    <button class="btn" id="discard">Descartar</button>
-    <span class="grow"></span>
-    <button class="btn" id="reset">Valores por defecto</button>
   </div>`;
 }
 
-function conexion() {
-  const hookUrl = `${location.origin}/webhook`;
-  const code = connectCode(hookUrl, S.secrets.hookSecret);
+// Manual trade ticket: pair + side → the real numbers right away (even the "automatic" ones) → open.
+let man = null;
+const MAN_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE'];
+const manSymbol = () => { let c = (man?.coin || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c && !/(USDT|USDC)$/.test(c)) c += 'USDT'; return c; };
+function openManual(coin = '') {
+  man = { coin, side: 'LONG', plan: null, busy: false, loading: false, error: '', seq: 0 };
+  $('#manual').hidden = false;
+  renderManual();
+  if (coin) manRefresh(); else $('#manCoin')?.focus();
+}
+function closeManual() { $('#manual').hidden = true; man = null; }
+let manTimer = null;
+function manRefresh(delay = 0) {
+  clearTimeout(manTimer);
+  manTimer = setTimeout(async () => {
+    if (!man) return;
+    const sym = manSymbol();
+    if (!sym || sym.length < 6) { Object.assign(man, { plan: null, error: '', loading: false }); return renderManual(true); }
+    const seq = ++man.seq;
+    man.loading = true; renderManual(true);
+    let plan = null, error = '';
+    try { plan = await api('POST', '/api/trade/plan', { symbol: sym, side: man.side }); } catch (e) { error = e.message; }
+    if (!man || seq !== man.seq) return;
+    Object.assign(man, { plan, error, loading: false });
+    if (plan && !sparks[plan.symbol]) api('GET', `/api/closes?symbols=${plan.symbol}`).then((d) => { Object.assign(sparks, d); if (man) renderManual(true); }).catch(() => {});
+    renderManual(true);
+  }, delay);
+}
+function manBody() {
+  const s = S.settings;
+  const p = man.plan;
+  const long = man.side === 'LONG';
+  const real = s.mode === 'real';
+  const P = (v) => (p ? fmtP(p, v) : '—');
+  const src = (auto, txt) => `<span class="mt-src">${auto ? `Auto en señales · aquí ${txt}` : `Tu ajuste${txt ? ` · ${txt}` : ''}`}</span>`;
+  const beTxt = s.be.mode === 'off' ? 'Sin break-even' : `Al avanzar +${fmtN(s.be.pct)}%`;
+  const row = (k, v, tag = '', cls = '') => `<div class="mt-row"><span class="mt-k">${k}${tag}</span><span class="mt-v ${cls}">${v}</span></div>`;
+  const chart = p && sparks[p.symbol] ? sparkline(sparks[p.symbol], p.price, 320, 64) : '';
+  const move = p ? (() => { const c = sparks[p.symbol]; return c?.length ? ((p.price - c[0]) / c[0]) * 100 : null; })() : null;
+  return `
+    <div class="mt-grid">
+      <div class="mt-left">
+        <label class="mt-label">Par</label>
+        <div class="mt-pair"><input id="manCoin" value="${esc(man.coin)}" placeholder="BTC" autocomplete="off" spellcheck="false" /><span>USDT · Perpetuo</span></div>
+        <div class="mt-chips">${MAN_COINS.map((c) => `<button class="mt-chip ${manSymbol() === `${c}USDT` ? 'on' : ''}" data-man-coin="${c}">${c}</button>`).join('')}</div>
+        <div class="mt-quote">
+          <div><div class="mt-px">${p ? fmtP(p, p.price) : man.loading ? '<span class="shimmer">Cargando…</span>' : '—'}</div>
+          <div class="mt-sub">${p ? `Último precio en Bitunix${move !== null ? ` · <span class="${tone(move)}">${pctf(move)} 48 h</span>` : ''}` : 'Escribe un par o elige uno'}</div></div>
+          <div class="mt-spark">${chart}</div>
+        </div>
+        <label class="mt-label">Dirección</label>
+        <div class="seg mt-seg"><button type="button" class="${long ? 'on' : ''}" data-man-side="LONG">Long</button><button type="button" class="${!long ? 'on' : ''}" data-man-side="SHORT">Short</button></div>
+        <p class="mt-hint">${long ? 'Long: ganas si el precio sube.' : 'Short: ganas si el precio baja.'}</p>
+        ${man.error ? `<div class="mt-err">${esc(man.error)}</div>` : ''}
+      </div>
+      <div class="mt-right">
+        <div class="mt-card">
+          <div class="mt-card-h"><span>Resumen de la orden</span><button class="mt-link" data-settings="piloto">${I.sliders}Editar en Ajustes</button></div>
+          ${row('Tipo', `Limit · ${fmtN(p?.slipPct ?? 0.1)}% ${long ? 'sobre' : 'bajo'} el último`)}
+          ${row('Entrada', P(p?.entry), '', 'mono')}
+          ${row('Cantidad', p ? `${fmtN(p.qty)} ${esc(p.coin)}` : '—', '', 'mono')}
+          ${row('Valor', p ? `$${num(p.notional)}` : '—', '', 'mono')}
+          ${row('Margen', p ? `$${num(p.margin)}` : '—', src(false, `${fmtN(s.accountPct)}% de ${p ? `$${num(p.balance)}` : 'la cuenta'}`), 'mono')}
+          ${row('Apalancamiento', `${p ? p.leverage : s.leverage.value}x`, src(s.leverage.auto, `${s.leverage.value}x`))}
+          <div class="mt-sep"></div>
+          ${row('Stop loss', P(p?.sl), src(s.sl.auto, `${fmtN(s.sl.pct)}%`), 'mono down')}
+          ${row('Objetivo', P(p?.tp), src(s.tp.auto, `${fmtN(s.tp.pct)}%`), 'mono up')}
+          ${row('Break-even', beTxt, src(s.be.mode === 'strategy', s.be.mode === 'strategy' ? `+${fmtN(s.be.pct)}%` : ''))}
+          ${row('Caduca', `${p?.expiryMin ?? 15} min sin llenarse`)}
+          <div class="mt-sep"></div>
+          <div class="mt-rr">
+            <div><span>Pérdida al stop</span><b class="down">${p ? `−$${num(p.risk)}` : '—'}</b></div>
+            <div><span>Ganancia al objetivo</span><b class="up">${p ? `+$${num(p.reward)}` : '—'}</b></div>
+            <div><span>Ratio</span><b>${p && p.risk ? `1 : ${num(p.reward / p.risk)}` : '—'}</b></div>
+          </div>
+        </div>
+        <button class="pill-btn mt-go" id="manGo" ${!p || man.busy || man.loading ? 'disabled' : ''}>
+          ${man.busy ? 'Enviando…' : p ? `Abrir ${long ? 'long' : 'short'} ${esc(p.coin)}${real ? ' · REAL' : ''}` : 'Elige un par'}
+        </button>
+        <p class="mt-foot">${real ? '<b class="down">Modo real:</b> la orden va a tu cuenta de Bitunix.' : 'Simulación: precios reales, sin dinero.'} Los valores <i>auto</i> siguen a la estrategia en las señales; en una operación manual se usan tus %.</p>
+      </div>
+    </div>`;
+}
+function renderManual(soft = false) {
+  if (!man) return;
+  const box = $('#manual');
+  if (soft && $('#manBody')) {
+    const had = document.activeElement?.id === 'manCoin';
+    const pos = $('#manCoin')?.selectionStart;
+    $('#manBody').innerHTML = manBody();
+    if (had) { const inp = $('#manCoin'); inp.focus(); inp.setSelectionRange(pos, pos); }
+    return;
+  }
+  box.innerHTML = `<div class="stream-box trade-box mt-box">
+    <div class="stream-h"><div><div class="k">Trading manual</div><h2>Nueva operación</h2></div>
+      <div class="mt-h-r"><span class="chip ${S.settings.mode === 'real' ? 'real' : ''}">${S.settings.mode === 'real' ? 'REAL' : 'Simulación'}</span><button class="round-x" data-man-close aria-label="Cerrar">${I.x}</button></div></div>
+    <div class="stream-body" id="manBody">${manBody()}</div></div>`;
+}
+
+let tradeOpen = null; // id of the trade shown in the detail window
+function renderTrade() {
+  const box = $('#trade');
+  const t = S.trades.find((x) => x.id === tradeOpen);
+  if (!t || !(t.status === 'open' || t.status === 'pending')) { box.hidden = true; tradeOpen = null; return; }
+  const u = unreal(t) + t.realized;
+  const roi = (u / marginOf(t)) * 100;
+  const pend = t.status === 'pending';
+  const cell = (k, v, cls = '') => `<div><div class="k">${k}</div><div class="dv ${cls}">${v}</div></div>`;
+  if (!$('#tradeChart', box)) {
+    box.innerHTML = `<div class="stream-box trade-box">
+      <div class="stream-h"><div><div class="k">Operación abierta</div><h2>Detalles de la operación</h2><p>La posición en vivo: precio, protección, tamaño y las últimas 48 horas.</p></div>
+        <button class="round-x" data-trade-close aria-label="Cerrar">${I.x}</button></div>
+      <div class="stream-body" id="tradeBody"><div class="dcard"><div class="dcard-h"><span>Últimas 48 h · 1 h</span><span id="tradeMove"></span></div><div id="tradeChart"></div></div><div id="tradeRest"></div></div></div>`;
+    tradeChart.drawn = false;
+  }
+  $('#tradeMove').textContent = `${pctf(movePct(t))} vs entrada`;
+  const W = $('#tradeChart').clientWidth;
+  $('#tradeChart').innerHTML = tradeChart(sparks[t.symbol], t.last, [
+    { value: t.entry, color: '#e5e5e5', label: 'Entrada' },
+    ...(t.stop ? [{ value: t.stop, color: '#ff8a8a', label: 'SL' }] : []),
+    ...t.tps.map((x, i) => ({ value: x.price, color: '#7ee0a3', label: `TP${x.n ?? i + 1}` })),
+    ...(t.tp && !t.tps.some((x) => x.price === t.tp) ? [{ value: t.tp, color: '#7ee0a3', label: 'Objetivo' }] : []),
+  ], W);
+  if (sparks[t.symbol]?.length) tradeChart.drawn = true;
+  $('#tradeRest').innerHTML = `${ladder(t)}
+    <div class="dcard dgrid">${cell('Símbolo', esc(t.symbol))}${cell('Lado', `<span class="side ${t.side}">${t.side === 'LONG' ? 'Long' : 'Short'}</span>`)}${cell('Entrada', fmtP(t, t.entry), 'mono')}${cell('Precio', fmtP(t, t.last), 'mono')}${cell('P&L', pend ? '—' : usd(u), `mono ${tone(u)}`)}${cell('ROI', pend ? '—' : pctf(roi), `mono ${tone(roi)}`)}</div>
+    <div class="dcard dgrid">${cell('Cantidad', `${pend ? 0 : fmtN(t.qtyOpen)} / ${fmtN(t.qty)}`, 'mono')}${cell('Apalancamiento', `${t.leverage}x`)}${cell('Stop loss', `${fmtP(t, t.stop)}${t.beDone ? ' · BE' : ''}`, 'mono')}${cell('Margen', `$${num(marginOf(t))}`, 'mono')}${cell('Abierta', pend ? `pendiente · caduca ${time(t.expiresAt)}` : ago(t.openedAt))}${cell('Estrategia', esc(stratName(t.strategy)))}</div>
+    <div class="dact"><button class="sbtn warn" data-close-trade="${t.id}">${pend ? 'Cancelar la orden' : 'Cerrar la posición'}</button></div>`;
+}
+
+function trading() {
+  const st = S.stats;
+  const s = S.settings;
+  const act = S.trades.filter((t) => t.status === 'open' || t.status === 'pending');
+  const open = act.filter((t) => t.status === 'open');
+  const closed = S.trades.filter((t) => t.status === 'closed' || t.status === 'cancelled');
+  const openPnl = open.reduce((n, t) => n + unreal(t), 0);
+  const avg = st.trades ? st.pnl / st.trades : 0;
+  const ys = st.curve.map((p) => p[1]);
+  const real = s.mode === 'real';
+
+  return `
+  <div class="ut-head">
+    <div><h1>Unified Trading</h1><p>${real ? 'Ejecuta en tu cuenta de Bitunix las señales que llegan de Price Action.' : 'Ejecuta en simulación las señales que llegan de Price Action, con precios reales de Bitunix. Sin dinero.'} No opera por su cuenta.</p></div>
+    <div class="ut-actions">
+      ${real ? '' : `<button class="pill-btn ghost" id="testSetup">${I.zap}Señal de prueba</button>`}
+      <button class="pill-btn ghost" data-manual>${I.plus}Operación manual</button>
+      <button class="pill-btn ghost" id="toggleAuto">${s.enabled ? I.pause : I.play}${s.enabled ? 'Pausar' : 'Activar'}</button>
+      <button class="pill-btn" data-settings="piloto">${I.sliders}Ajustes</button>
+    </div>
+  </div>
+  ${!s.enabled ? '<div class="notice">En pausa: las señales de Price Action se registran pero no se abren. Las operaciones manuales sí se pueden abrir.</div>' : ''}
+
+  <div class="pills">
+    ${real ? pill('Cuenta', 'Bitunix') : pill('Saldo', `$${num(s.paperBalance)}`)}
+    ${pill('P&L abierto', usd(openPnl), tone(openPnl))}
+    ${pill('Realizado', usd(st.pnl), tone(st.pnl))}
+    ${pill('Hoy', usd(st.todayPnl), tone(st.todayPnl))}
+    ${pill('Posiciones', open.length)}
+    ${pill('Órdenes', act.length - open.length)}
+    ${pill('Piloto', s.enabled ? 'activo' : 'pausa', s.enabled ? 'on' : '')}
+  </div>
+
+  ${thinkBar()}
+
+  <section class="card">
+    <div class="card-h"><div><div class="k">ROI</div><h3>Rendimiento</h3><p>Abierto ${usd(openPnl)} · Realizado ${usd(st.pnl)} · ${st.trades} cerradas</p></div><div class="card-act"><span class="badge">${usd(st.pnl)}</span><button class="show-btn" data-chart-tog>${chartOpen ? 'Ocultar' : 'Mostrar'}</button></div></div>
+    <div class="tiles">${tile('P&L en vivo', usd(openPnl), tone(openPnl))}${tile('Realizado', usd(st.pnl), tone(st.pnl))}${tile('Ganadoras', st.wins, 'up')}${tile('Perdedoras', st.losses, 'down')}</div>
+    ${chartOpen ? `<div class="chart">
+      <div class="chart-h"><div><div>Progresión del resultado</div><div class="dim">Curva del resultado realizado acumulado.</div></div>
+        <div class="mini"><div><span class="k">Acierto</span><b class="up">${num(st.winRate * 100, 1)}%</b></div><div><span class="k">Media</span><b class="${tone(avg)}">${usd(avg)}</b></div><div><span class="k">Rango</span><b>${ys.length ? `${usd(Math.min(...ys))} / ${usd(Math.max(...ys))}` : '—'}</b></div></div></div>
+      ${curveSvg(st.curve)}
+    </div>` : ''}
+  </section>
+
+  <section class="card">
+    <div class="card-h"><div><div class="k">Posiciones</div><h3>Operaciones abiertas</h3></div><span class="pill">${act.length} activas</span></div>
+    ${act.length ? `<div class="list">
+      <div class="row head pos"><span>Símbolo</span><span class="md-hide">48 h</span><span class="lg-only">Precio</span><span>P&L · ROI</span><span class="lg-only">Stop · BE</span><span class="lg-only">Margen</span><span class="lg-only">Abierta</span><span></span></div>
+      ${act.map((t) => {
+        const u = unreal(t) + t.realized;
+        const roi = (u / marginOf(t)) * 100;
+        const pend = t.status === 'pending';
+        return `<div class="row pos click" data-trade="${t.id}">
+          <span class="sym"><b>${esc(t.coin)} <span class="side ${t.side}">${t.side === 'LONG' ? 'Long' : 'Short'}</span></b><small>${esc(stratName(t.strategy))} · ${t.leverage}x</small><small class="px-m">${fmtP(t, t.last)} <span class="${tone(movePct(t))}">${pctf(movePct(t))}</span></small></span>
+          <span class="md-hide spark-cell" title="Últimas 48 h (1 h)">${sparkline(sparks[t.symbol], t.last)}</span>
+          <span class="two lg-only"><span class="px">${fmtP(t, t.last)}</span><small class="${tone(movePct(t))}">${pctf(movePct(t))} vs entrada</small></span>
+          <span class="two"><span class="${pend ? 'wait' : tone(u)}">${pend ? 'limit pendiente' : usd(u)}</span><small class="${tone(roi)}">${pend ? `caduca ${time(t.expiresAt)}` : pctf(roi)}</small></span>
+          <span class="two lg-only"><span class="px">${fmtP(t, t.stop)}</span><small>${t.beDone ? 'en break-even' : 'sin BE'}</small></span>
+          <span class="two lg-only"><span>$${num(marginOf(t))}</span><small>${pend ? 0 : fmtN(t.qtyOpen)}/${fmtN(t.qty)}</small></span>
+          <span class="lg-only">${pend ? '—' : ago(t.openedAt)}</span>
+          <button class="x-btn" data-close-trade="${t.id}">${pend ? 'Cancelar' : 'Cerrar'}</button>
+          <div class="tps">${t.tps.map((x) => `<span class="tp${x.done ? ' done' : ''}">TP${x.n ?? ''} ${fmtP(t, x.price)}</span>`).join('')}${t.tp ? `<span class="tp">Objetivo ${fmtP(t, t.tp)}</span>` : '<span class="tp">el resto lo cierra la estrategia</span>'}</div>
+        </div>`;
+      }).join('')}</div>` : '<div class="empty">Sin operaciones abiertas · el piloto espera la próxima señal</div>'}
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <div class="card-h"><div><div class="k">Estrategias</div><h3>Resultado por estrategia</h3></div></div>
+      ${Object.keys(st.byStrategy).length ? `<div class="list">
+        <div class="row head bystrat"><span>Estrategia</span><span class="md-hide">Ops</span><span>Acierto</span><span>Resultado</span></div>
+        ${Object.entries(st.byStrategy).map(([k, v]) => `<div class="row bystrat"><span>${esc(stratName(k))}</span><span class="md-hide">${v.trades}</span><span>${Math.round((v.wins / v.trades) * 100)}%</span><span class="${tone(v.pnl)}">${usd(v.pnl)}</span></div>`).join('')}
+      </div>` : '<div class="empty">Aún no hay operaciones cerradas</div>'}
+    </section>
+    <section class="card">
+      <div class="card-h"><div><div class="k">Actividad</div><h3>Últimos eventos</h3></div><button class="open-stream" data-stream>Abrir stream</button></div>
+      <div class="list">${evRows(S.events.slice(0, 5))}</div>
+    </section>
+  </div>`;
+}
+
+function historial() {
+  const st = S.stats;
+  const closed = S.trades.filter((t) => t.status === 'closed' || t.status === 'cancelled');
+  return `<div class="ut-head"><div><h1>Historial</h1><p>Todas las operaciones cerradas y las entradas que no llegaron a llenarse.</p></div></div>
+  <div class="pills">${pill('Cerradas', st.trades)}${pill('Resultado', usd(st.pnl), tone(st.pnl))}${pill('Acierto', `${num(st.winRate * 100, 1)}%`)}${pill('Ganadoras', st.wins, 'up')}${pill('Perdedoras', st.losses, 'down')}</div>
+  <section class="card">
+    <div class="card-h"><div><div class="k">Archivo</div><h3>Historial</h3></div><span class="pill">${closed.length}</span></div>
+    ${closed.length ? `<div class="list">
+      <div class="row head hist"><span>Símbolo</span><span class="lg-only">Estrategia</span><span class="lg-only">Entrada</span><span class="md-hide">Salida</span><span>Resultado</span><span class="lg-only">Fecha</span></div>
+      ${closed.slice(0, 300).map((t) => `<div class="row hist">
+        <span class="sym"><b>${esc(t.coin)} <span class="side ${t.side}">${t.side === 'LONG' ? 'Long' : 'Short'}</span></b><small>${day(t.closedAt || t.createdAt)} ${time(t.closedAt || t.createdAt)} · ${t.mode === 'real' ? 'real' : 'sim'}</small></span>
+        <span class="lg-only">${esc(stratName(t.strategy))}</span>
+        <span class="lg-only">${fmtP(t, t.entry)}</span>
+        <span class="md-hide dim">${esc(t.exitReason || '')}</span>
+        <span class="${t.status === 'cancelled' ? 'dim' : tone(t.realized)}">${t.status === 'cancelled' ? 'no entró' : usd(t.realized)}</span>
+        <span class="lg-only dim">${day(t.closedAt || t.createdAt)}</span>
+      </div>`).join('')}</div>` : '<div class="empty">Aún no hay operaciones cerradas</div>'}
+  </section>`;
+}
+
+function registro() {
+  return `<div class="ut-head"><div><h1>Registro</h1><p>Cada señal recibida y cada acción del piloto automático. Últimos ${S.events.length} eventos.</p></div></div>
+  <section class="card"><label class="search">${I.search}<input id="logQ" placeholder="Filtrar eventos…" value="${esc(logQ)}" autocomplete="off" /></label><div class="list" id="logList">${evRows(S.events, logQ)}</div></section>`;
+}
+
+// ------------------------------------------------------------------ chat (NeptuneX)
+
+function md(text) {
+  return esc(text)
+    .replace(/```([\s\S]*?)```/g, '<pre>$1</pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/\n/g, '<br>');
+}
+function chat() {
+  const l = S.llm;
+  const empty = !chatLog.length && !chatBusy;
+  const ideas = ['¿Cómo van mis operaciones?', 'Abre BTC long', '¿Por qué no se abrió la última señal?', 'Resume el día'];
+  const lastA = chatLog.map((m) => m.role).lastIndexOf('assistant');
+  return `<div class="chat${empty ? ' is-empty' : ''}">
+    <div class="chat-scroll" id="chatScroll"><div class="thread${empty ? ' empty-t' : ''}" id="thread">
+      ${empty ? `<div class="hello"><span class="mark dim"></span><h2>¿En qué te ayudo?</h2></div>` : `<div class="msgs">
+        ${chatLog.map((m, i) => (m.role === 'user'
+          ? `<div class="msg user"><div class="bub">${esc(m.content)}</div></div>`
+          : m.kind === 'trade'
+            ? tradeCard(m, i)
+            : m.pending
+            ? `<div class="msg assistant" id="liveMsg">${thinkBlock(m)}<div class="ans">${md(m.content)}</div></div>`
+            : `<div class="msg assistant"><div class="ans">${md(m.content)}</div><div class="msg-act"><button data-copy-msg="${i}" title="Copiar">${I.copy}</button>${i === lastA ? `<button id="chatRetry" title="Reintentar">${I.retry}</button>` : ''}</div></div>`)).join('')}
+      </div>`}
+    </div></div>
+    <div class="composer-wrap">
+      ${empty && l.ready ? `<div class="suggest">${ideas.map((q) => `<button data-ask="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
+      ${l.ready ? '' : '<div class="chat-setup">Conecta un modelo para empezar · <button data-settings="asistente">Configurar el asistente</button></div>'}
+      <form class="composer" id="chatForm">
+        <textarea id="chatIn" rows="1" placeholder="Pregunta a Neptune" ${l.ready ? '' : 'disabled'}></textarea>
+        ${l.ready ? `<button type="button" class="c-model" data-settings="asistente" title="Cambiar el modelo">${esc(l.model)}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>` : ''}
+        <button class="c-round" id="chatSend" type="${chatBusy ? 'button' : 'submit'}" ${l.ready ? '' : 'disabled'} title="${chatBusy ? 'Detener' : 'Enviar'}">${chatBusy ? I.stop : I.up}</button>
+      </form>
+    </div>
+  </div>`;
+}
+// NeptuneX "Thinking": the sparkle and the word while the answer is on its way; a click opens
+// the model's reasoning as it streams in.
+let thinkOpen = false;
+const thinkBlock = (m) => `<div class="think"><button type="button" class="think-tog" data-think-tog aria-expanded="${thinkOpen}">${THINK}<span>Thinking</span></button>
+  ${thinkOpen ? `<div class="think-txt" id="thinkTxt">${esc(m.thinking || 'Trabajando en la respuesta…')}</div>` : ''}</div>`;
+/** Repaints only the message being written, at most once a frame. */
+function paintLive(m) {
+  if (paintLive.q) return;
+  paintLive.q = requestAnimationFrame(() => {
+    paintLive.q = 0;
+    const box = $('#liveMsg');
+    if (!box || view !== 'asistente') return;
+    $('.ans', box).innerHTML = md(m.content);
+    const t = $('#thinkTxt');
+    if (t) { t.textContent = m.thinking || 'Trabajando en la respuesta…'; t.scrollTop = t.scrollHeight; }
+    const sc = $('#chatScroll');
+    if (sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 160) sc.scrollTop = sc.scrollHeight;
+  });
+}
+function renderChat() {
+  const input = $('#chatIn');
+  const val = input?.value ?? '';
+  const focused = document.activeElement === input;
+  $('#view').innerHTML = chat();
+  const ni = $('#chatIn');
+  if (ni) { ni.value = val; grow(ni); if (focused) ni.focus(); }
+  const sc = $('#chatScroll');
+  if (sc) sc.scrollTop = sc.scrollHeight;
+}
+const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = `${Math.min(192, ta.scrollHeight)}px`; };
+async function ask(q) {
+  if (!q.trim() || chatBusy) return;
+  const c = ensureChat();
+  c.messages.push({ role: 'user', content: q.trim() });
+  c.at = Date.now();
+  chats.list = [c, ...chats.list.filter((x) => x !== c)];
+  saveChats();
+  const ni = $('#chatIn');
+  if (ni) ni.value = '';
+  const intent = parseTrade(q);
+  if (intent) return tradeTurn(c, intent);
+  await answer();
+}
+
+// ------------------------------------------------------------------ trades from the chat (as NeptuneX)
+// "abre SOL long", "short ETH", "compra BTC", "cierra BTC"… The answer shows the real numbers and
+// nothing is sent until the user confirms it.
+const T_CLOSE = ['close', 'cerrar', 'cierra', 'cierre'];
+const T_OPEN = { open: '', abrir: '', abre: '', buy: 'LONG', long: 'LONG', compra: 'LONG', comprar: 'LONG', sell: 'SHORT', short: 'SHORT', vende: 'SHORT', vender: 'SHORT' };
+const T_SIDE = { long: 'LONG', buy: 'LONG', compra: 'LONG', largo: 'LONG', short: 'SHORT', sell: 'SHORT', venta: 'SHORT', corto: 'SHORT' };
+function parseTrade(text) {
+  const w = (text.toLowerCase().match(/[a-záéíóúñ0-9]+/g) || []).filter((x) => !['un', 'una', 'en', 'de', 'a', 'el', 'la', 'mi', 'posicion', 'posición', 'operacion', 'operación', 'trade'].includes(x));
+  if (w.length < 2 || w.length > 3) return null;
+  let [verb, coin, extra = ''] = w;
+  if (T_SIDE[coin] && extra) [coin, extra] = [extra, coin]; // "abre long SOL"
+  let sym = coin.toUpperCase();
+  if (!/^[A-Z0-9]{2,20}$/.test(sym) || T_SIDE[coin]) return null;
+  if (!/(USDT|USDC)$/.test(sym)) sym += 'USDT';
+  if (T_CLOSE.includes(verb) && !extra) return { action: 'close', symbol: sym };
+  if (verb in T_OPEN) {
+    let side = T_OPEN[verb];
+    if (extra) {
+      if (!T_SIDE[extra] || (side && T_SIDE[extra] !== side)) return null;
+      side = T_SIDE[extra];
+    }
+    return { action: 'open', symbol: sym, side };
+  }
+  return null;
+}
+async function tradeTurn(c, intent) {
+  const m = { role: 'assistant', kind: 'trade', intent, state: 'thinking', content: '' };
+  c.messages.push(m);
+  renderChat();
+  const coin = intent.symbol.replace(/(USDT|USDC)$/, '');
+  const say = (text, state = 'done', ok = true, payload = null) => {
+    Object.assign(m, { content: text, state, ok, payload });
+    saveChats();
+    if (view === 'asistente' && c.id === chats.cur) renderChat();
+  };
+  await new Promise((r) => setTimeout(r, 500)); // a beat of thinking
+  if (intent.action === 'close') {
+    const t = S.trades.find((x) => x.symbol === intent.symbol && (x.status === 'open' || x.status === 'pending'));
+    if (!t) {
+      const open = S.trades.filter((x) => x.status === 'open' || x.status === 'pending').map((x) => x.coin).join(', ') || 'ninguna';
+      return say(`No hay ninguna operación activa en **${coin}**. Activas ahora: ${open}.`, 'done', false);
+    }
+    if (t.status === 'pending') return say(`**${coin}** tiene una orden **${t.side === 'LONG' ? 'long' : 'short'}** pendiente a ${fmtN(t.entry)} que aún no ha entrado. Cancelarla la quita de ${t.mode === 'real' ? 'Bitunix' : 'la simulación'}.`, 'ask', true, { action: 'close', id: t.id });
+    const u = unreal(t) + t.realized;
+    const roi = (u / marginOf(t)) * 100;
+    return say(`Tienes un **${t.side === 'LONG' ? 'long' : 'short'}** en **${coin}**: ${fmtN(t.qtyOpen)} @ ${fmtN(t.entry)}, ahora ${fmtN(t.last)}. ROI **${pctf(roi)}**, P&L **${usd(u)}**.\nCerrarla la cierra entera a mercado; su stop y sus TPs se van con ella.`, 'ask', true, { action: 'close', id: t.id });
+  }
+  if (!intent.side) return say(`¿Hacia dónde abro **${coin}**? Dime \`abre ${coin} long\` o \`abre ${coin} short\`.`, 'done', false);
+  try {
+    const p = await api('POST', '/api/trade/plan', { symbol: intent.symbol, side: intent.side });
+    const real = p.mode === 'real';
+    say(`Abriría un **${p.side === 'LONG' ? 'long' : 'short'}** en **${p.coin}**${real ? ' en tu cuenta **REAL** de Bitunix' : ' en simulación'}: **${fmtN(p.qty)}** a ${fmtN(p.entry)} (último ${fmtN(p.price)}), **${p.leverage}x**, margen ≈ **$${num(p.margin)}** (${p.pct}% de $${num(p.balance)}).\nStop **${fmtN(p.sl)}** (−${p.slPct}%) · objetivo **${fmtN(p.tp)}** (+${p.tpPct}%), y tu regla de break-even.`, 'ask', true, { action: 'open', symbol: p.symbol, side: p.side });
+  } catch (e) {
+    say(`No puedo abrir **${coin}**: ${e.message}.`, 'done', false);
+  }
+}
+function tradeCard(m, i) {
+  if (m.state === 'thinking') return `<div class="msg assistant"><div class="think"><span class="think-tog">${THINK}<span>Thinking</span></span></div></div>`;
+  const act = m.state === 'ask'
+    ? `<div class="tc-act"><button class="sbtn pri" data-trade-ok="${i}">${m.payload?.action === 'close' ? 'Cerrar' : 'Confirmar'}</button><button class="sbtn" data-trade-no="${i}">Cancelar</button></div>`
+    : m.state === 'sending' ? `<div class="tc-res">${THINK}<span>Enviando…</span></div>`
+    : m.result ? `<div class="tc-res ${m.ok ? 'up' : 'down'}">${m.ok ? '✓' : '✗'} ${md(m.result)}</div>` : '';
+  return `<div class="msg assistant"><div class="ans">${md(m.content)}</div>${act}</div>`;
+}
+async function tradeDecide(i, ok) {
+  const c = curChat();
+  const m = c?.messages[i];
+  if (!m || m.state !== 'ask') return;
+  const coin = (m.payload?.symbol || m.intent.symbol).replace(/(USDT|USDC)$/, '');
+  const finish = (result, good) => { Object.assign(m, { state: 'done', result, ok: good }); saveChats(); renderChat(); };
+  if (!ok) return finish('Cancelado, no se envió nada.', true);
+  m.state = 'sending';
+  renderChat();
+  try {
+    if (m.payload.action === 'close') {
+      S = await api('POST', `/api/trades/${m.payload.id}/close`);
+      finish(`Hecho: **${coin}** cerrada.`, true);
+    } else {
+      const r = await api('POST', '/api/trade/open', { symbol: m.payload.symbol, side: m.payload.side });
+      finish(`Enviada: **${r.trade.side === 'LONG' ? 'long' : 'short'} ${coin}** ${fmtN(r.trade.qty)} a ${fmtN(r.trade.entry)} (${r.trade.leverage}x)${r.trade.mode === 'real' ? ' en Bitunix' : ' en simulación'}. La ves en Unified Trading.`, true);
+    }
+  } catch (e) {
+    finish(`No se pudo: ${e.message}.`, false);
+  }
+}
+async function answer() {
+  const c = ensureChat(); // the answer lands in this chat even if the user opens another meanwhile
+  const history = c.messages.map(({ role, content }) => ({ role, content }));
+  const m = { role: 'assistant', content: '', thinking: '', pending: true };
+  c.messages.push(m);
+  chatBusy = true;
+  thinkOpen = false;
+  chatAbort = new AbortController();
+  renderChat();
+  try {
+    const r = await fetch('/api/llm/chat', { method: 'POST', signal: chatAbort.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stream: true, messages: history }) });
+    if (r.status === 401) location.href = '/login';
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Error');
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl);
+        buf = buf.slice(nl + 1);
+        if (!line.trim()) continue;
+        const o = JSON.parse(line);
+        if (o.error) throw new Error(o.error);
+        if (o.r) m.thinking += o.r;
+        if (o.c) m.content += o.c;
+        if (c.id === chats.cur) paintLive(m);
+      }
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') m.content = m.content ? `${m.content}\n\n(No pude terminar: ${e.message})` : `No pude responder: ${e.message}`;
+  }
+  delete m.pending;
+  m.thinking = m.thinking.slice(-6000); // kept with the chat, trimmed for the browser storage
+  m.content = m.content.trim() || (chatAbort?.signal.aborted ? '(detenido)' : '(sin respuesta)');
+  c.messages.splice(0, Math.max(0, c.messages.length - 80));
+  chatBusy = false;
+  chatAbort = null;
+  saveChats();
+  if (view === 'asistente') renderChat();
+}
+
+// ------------------------------------------------------------------ settings panel (NeptuneX)
+
+const TABS = [
+  ['piloto', 'Señales', 'Neptune ejecuta las señales de Price Action: tú eliges tamaño, apalancamiento, stop, take profit y break-even.', I.sliders],
+  ['conexion', 'Conexión', 'De dónde llegan las señales, tu cuenta de Bitunix y el modo.', I.link],
+  ['avisos', 'Avisos', 'Un mensaje de Telegram cuando se abre, se cierra o pasa a break-even una operación.', I.bell],
+  ['asistente', 'Asistente', 'El modelo de lenguaje del chat. Cualquier API compatible con OpenAI.', I.bot],
+  ['cuenta', 'Cuenta', 'Contraseña del panel y sesión.', I.user],
+];
+const sw = (on, key) => `<button class="switch" role="switch" aria-checked="${Boolean(on)}" data-sw="${key}"><span></span></button>`;
+const seg = (key, val, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" class="${String(val) === String(v) ? 'on' : ''}" data-seg="${key}" data-val="${v}">${l}</button>`).join('')}</div>`;
+// NeptuneX settings controls: small right-aligned inputs, the unit inside the box.
+const numin = (key, value, unit) => `<label class="sin-wrap"><input class="sin" inputmode="decimal" data-f="${key}" value="${value}" autocomplete="off" />${unit ? `<span>${unit}</span>` : ''}</label>`;
+const txt = (id, value, ph, type = 'text') => `<input class="sin wide" id="${id}" type="${type}" value="${esc(value)}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false" />`;
+const srow = (title, sub, right) => `<div class="srow"><div class="srow-l"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div><div class="srow-r">${right}</div></div>`;
+const group = (...rows) => `<div class="sgroup">${rows.filter(Boolean).join('')}</div>`;
+const val = (v) => `<span class="val">${v}</span>`;
+
+function setPiloto() {
+  const s = draft;
+  const L = S.limits;
+  const strategies = Object.entries(S.strategies || {});
+  return `
+    ${group(srow('Seguir las señales de Price Action', s.enabled ? 'Abre las operaciones que manda Price Action. Neptune no decide nada por su cuenta.' : 'En pausa: registra las señales pero no abre nada.', sw(s.enabled, 'enabled')))}
+    <div class="set-sec">Tamaño y riesgo</div>
+    ${group(
+      srow('% de la cuenta', 'Margen de cada operación sobre tu saldo disponible.', numin('accountPct', s.accountPct, '%')),
+      srow('Apalancamiento', s.leverage.auto ? 'Cada señal trae el suyo.' : 'El mismo para todas las operaciones.', seg('leverage.auto', s.leverage.auto, [[true, 'Estrategia'], [false, 'Fijo']])),
+      s.leverage.auto ? '' : srow('Apalancamiento fijo', 'Para todas las operaciones.', numin('leverage.value', s.leverage.value, 'x')),
+      s.mode === 'paper' ? srow('Saldo de la simulación', 'Con qué saldo opera el modo simulación.', numin('paperBalance', s.paperBalance, 'USDT')) : '',
+    )}
+    <div class="set-sec">Salidas</div>
+    ${group(
+      srow('Stop loss', s.sl.auto ? 'El stop exacto de cada señal.' : 'A un % fijo del precio de entrada.', seg('sl.auto', s.sl.auto, [[true, 'Estrategia'], [false, '%']])),
+      s.sl.auto ? '' : srow('Stop loss %', 'Distancia desde la entrada, % del precio.', numin('sl.pct', s.sl.pct, '%')),
+      srow('Take profit', s.tp.auto ? 'Los TPs parciales de la estrategia; en Trail el resto sigue al trailing.' : 'Un solo objetivo a un % del precio.', seg('tp.auto', s.tp.auto, [[true, 'Estrategia'], [false, '%']])),
+      s.tp.auto ? '' : srow('Take profit %', 'Distancia desde la entrada, % del precio.', numin('tp.pct', s.tp.pct, '%')),
+      srow('Break-even', s.be.mode === 'strategy' ? 'Cuando la estrategia mueve su stop a BE, el tuyo va a tu entrada.' : s.be.mode === 'off' ? 'El stop no se mueve a la entrada.' : 'Al avanzar el precio un %, el stop va a tu entrada.', seg('be.mode', s.be.mode, [['strategy', 'Estrategia'], ['percent', '%'], ['off', 'No']])),
+      s.be.mode === 'percent' ? srow('Break-even al avanzar', '% del precio a favor que activa el BE.', numin('be.pct', s.be.pct, '%')) : '',
+    )}
+    <div class="set-sec">Estrategias</div>
+    ${group(...(strategies.length ? strategies : [['neptunex', { name: 'NeptuneX Trail' }], ['3k', { name: 'Estrategia 3K' }]]).map(([, v]) => srow(esc(v.name), v.signals ? `${v.signals} señales · última ${day(v.lastSeen)} ${time(v.lastSeen)}` : 'Esperando señales', '<span class="tag">auto</span>')))}
+    <p class="hint">Las estrategias son las que Price Action envía. Si llega una nueva, se reconoce por su nombre y se sigue con estos mismos ajustes.</p>
+    <div class="set-sec">Seguridad fija</div>
+    ${group(
+      srow('Operaciones a la vez', 'Y una sola por par.', val(L.maxOpen)),
+      srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)),
+      srow('Deslizamiento máximo', 'Sobre el precio de entrada de la estrategia.', val(`${L.slipPct}%`)),
+      srow('Entrada sin llenar', 'Se cancela pasado este tiempo.', val(`${L.entryExpiryMin} min`)),
+    )}`;
+}
+function setConexion() {
+  const code = connectCode(`${location.origin}/webhook`, S.secrets.hookSecret);
   const linked = Boolean(lastHook());
   const localHost = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
   const real = S.settings.mode === 'real';
   return `
-  <div class="page-head"><h1>Conexión</h1><p>Tu proveedor de setups y tu cuenta de Bitunix. <span class="mut">Las claves solo se guardan en tu servidor.</span></p></div>
-  <div class="grid c2" style="margin-top:14px">
-    <section class="panel lit">${ph('01', 'Plataforma', linked ? 'conectada' : 'sin conectar')}
-      <div class="pb">
-        <div class="provider">
-          <span class="prov-logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></span>
-          <div class="grow"><b>Plataforma</b><span>Estrategia 3K · avisos firmados</span></div>
-          <span class="prov-st ${linked ? 'on' : ''}"><span class="dot ${linked ? '' : 'off'}"></span>${linked ? 'Conectada' : 'Esperando'}</span>
-        </div>
-        <ol class="pair-steps">
-          <li>Copia tu código de conexión.</li>
-          <li>En la Plataforma: <b>Configuración › Webhooks › Kit de Desarrollo</b>, pégalo y pulsa Conectar.</li>
-        </ol>
-        <div class="field"><label>Código de conexión</label><div class="copy"><input class="input mono" readonly value="${esc(code)}" /><button class="btn pri" data-copy="${esc(code)}">Copiar</button></div></div>
-        ${localHost ? `<p class="hint warn-t" style="margin:6px 0 0">Estás entrando por ${esc(location.host)}. Abre el panel con la IP pública de tu VPS para que el código lleve la dirección correcta.</p>` : ''}
-        <p class="hint" style="margin:10px 0 0">El código lleva la dirección de tu Neptune y su clave de firma. No lo compartas. <button class="linkbtn" id="rotateHook">Generar uno nuevo</button></p>
-      </div>
-    </section>
-    <section class="panel">${ph('02', 'Cuenta de Bitunix', S.secrets.apiKey ? esc(S.secrets.apiKey) : 'para el modo real')}
-      <div class="pb">
-        <p class="hint" style="margin:0 0 12px">API key con permiso de futuros / trading y <b class="up">sin permiso de retiro</b>. Si puedes, limítala a la IP de tu VPS. Cuenta en modo one-way.</p>
-        <div class="field"><label>API key</label><input class="input" id="apiKey" autocomplete="off" /></div>
-        <div class="field"><label>Secret ${S.secrets.apiSecret ? '· guardado' : ''}</label><input class="input" id="apiSecret" type="password" autocomplete="off" /></div>
-        <div style="display:flex;gap:8px"><button class="btn pri" id="saveKeys">Guardar</button><button class="btn" id="testKeys">Probar conexión</button></div>
-      </div>
-    </section>
-    <section class="panel">${ph('03', 'Modo', real ? 'real' : 'simulación')}
-      <div class="pb">
-        <div class="opt"><div class="tx"><b>${real ? 'Modo REAL' : 'Simulación'}</b><span>${real ? 'Las nuevas operaciones se abren en tu cuenta de Bitunix.' : 'Opera en papel con precios reales de Bitunix. Sin dinero.'}</span></div>
-        <button class="btn ${real ? '' : 'warn'}" id="modeBtn">${real ? 'Volver a simulación' : 'Pasar a real'}</button></div>
-        <p class="hint" style="margin:8px 0 0">Cambiar de modo no toca las operaciones ya abiertas.</p>
-      </div>
-    </section>
-    <section class="panel">${ph('04', 'Probar el flujo')}
-      <div class="pb">
-        <p class="hint" style="margin:0 0 12px">Lanza un setup de prueba en BTC, en simulación, con tus TP y tu break-even.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="testSetup" ${real ? 'disabled' : ''}>Lanzar setup de prueba</button></div>
-      </div>
-    </section>
-  </div>`;
+    <div class="set-sec">Señales</div>
+    ${group(
+      srow('Estado', linked ? 'Ya llegan señales a tu Neptune.' : 'Esperando la primera señal.', `<span class="tag ${linked ? 'ok' : ''}">${linked ? 'conectada' : 'esperando'}</span>`),
+      srow('Código de conexión', 'Pégalo en la Plataforma: Configuración › Webhooks › Kit de Desarrollo.', `<div class="inl"><input class="sin wide mono" readonly value="${esc(code)}" /><button class="sbtn pri" data-copy="${esc(code)}">Copiar</button></div>`),
+      srow('Generar uno nuevo', 'El código actual deja de valer.', '<button class="sbtn" id="rotateHook">Regenerar</button>'),
+    )}
+    ${S.referral?.on ? `<div class="set-sec">Cuenta referida</div>
+    ${group(srow('Verificación', S.referral.ok ? `Cuenta de Bitunix ${esc(S.referral.uid || '')} verificada: puedes operar en real.` : esc(S.referral.message || 'El modo real es solo para cuentas registradas con el enlace de referido de PunkChainer.'), `<div class="inl"><span class="tag ${S.referral.ok ? 'ok' : ''}">${S.referral.ok ? 'verificada' : 'sin verificar'}</span><button class="sbtn" id="refCheck">Verificar</button></div>`))}
+    ${!S.referral.ok && S.referral.referralUrl ? `<p class="hint">Regístrate en Bitunix con el <a class="linkbtn" href="${esc(S.referral.referralUrl)}" target="_blank" rel="noopener">enlace de referido</a> y crea las claves en esa cuenta.</p>` : ''}` : ''}
+    ${localHost ? '<p class="hint">Estás entrando por una dirección local: abre el panel con la dirección pública de tu VPS para que el código lleve la dirección correcta.</p>' : ''}
+    <div class="set-sec">Cuenta de Bitunix</div>
+    ${group(
+      srow('API key', S.secrets.apiKey ? `Guardada: ${esc(S.secrets.apiKey)}` : 'Con permiso de futuros, sin permiso de retiro.', txt('apiKey', '', S.secrets.apiKey ? 'Escribe para cambiarla' : 'API key')),
+      srow('Secret', S.secrets.apiSecret ? 'Guardado.' : 'Solo se guarda en tu servidor.', txt('apiSecret', '', S.secrets.apiSecret ? '••••••••' : 'Secret', 'password')),
+      srow('Conexión', 'Comprueba las claves contra Bitunix.', '<div class="inl"><button class="sbtn" id="testKeys">Probar</button><button class="sbtn pri" id="saveKeys">Guardar claves</button></div>'),
+    )}
+    <p class="hint">Cuenta en modo one-way. Si puedes, limita la key a la IP de tu VPS.</p>
+    <div class="set-sec">Modo</div>
+    ${group(srow(real ? 'Modo real' : 'Simulación', real ? 'Las nuevas operaciones se abren en tu cuenta de Bitunix.' : 'En papel con precios reales de Bitunix. Sin dinero.', `<button class="sbtn ${real ? '' : 'warn'}" id="modeBtn">${real ? 'Volver a simulación' : 'Pasar a real'}</button>`))}`;
+}
+function setAsistente() {
+  const l = S.llm;
+  return `
+    ${group(
+      srow('Estado', 'OpenAI, OpenRouter, Ollama, vLLM, SGLang, LM Studio… o Anthropic.', `<span class="tag ${l.ready ? 'ok' : ''}">${l.ready ? 'listo' : 'sin configurar'}</span>`),
+      srow('URL base', S.settings.llm.baseUrl ? 'Guardada. Escribe otra para cambiarla.' : 'La dirección de la API, terminada en /v1.', txt('llmUrl', '', S.settings.llm.baseUrl ? 'Guardada (oculta)' : 'https://api.openai.com/v1')),
+      srow('Modelo', 'El nombre exacto del modelo.', txt('llmModel', draft.llm.model, 'gpt-4o-mini')),
+      srow('API key', l.hasKey ? 'Guardada en tu servidor.' : 'Opcional en modelos locales.', `<div class="inl">${txt('llmKey', '', l.hasKey ? '••••••••' : 'sk-…', 'password')}${l.hasKey ? `<button class="sbtn icon" id="llmClearKey" title="Borrar key">${I.x}</button>` : ''}</div>`),
+      srow('Probar', 'Envía un mensaje corto al modelo.', '<button class="sbtn" id="llmTest">Probar conexión</button>'),
+    )}
+    <p class="hint">Al preguntar, tus ajustes, operaciones y registro se envían al modelo que elijas. El asistente solo lee: nunca abre ni cierra nada.</p>`;
+}
+function setAvisos() {
+  const tg = S.telegram;
+  const d = draft.telegram;
+  return `
+    <div class="set-sec">Telegram</div>
+    ${group(
+      srow('Estado', tg.ready ? 'Los avisos están activos.' : 'Pon el token de tu bot y tu chat ID.', `<span class="tag ${tg.ready ? 'ok' : ''}">${tg.ready ? 'activo' : 'sin configurar'}</span>`),
+      srow('Token del bot', tg.hasToken ? 'Guardado en tu servidor. Escribe otro para cambiarlo.' : 'Te lo da @BotFather al crear el bot.', `<div class="inl">${txt('tgToken', '', tg.hasToken ? '••••••••' : '123456:ABC…', 'password')}${tg.hasToken ? `<button class="sbtn icon" id="tgClear" title="Borrar token">${I.x}</button>` : ''}</div>`),
+      srow('Chat ID', 'Tu número de chat (o el de un grupo / canal).', txt('tgChat', d.chatId, '123456789')),
+      srow('Probar', 'Envía un mensaje de prueba.', '<button class="sbtn" id="tgTest">Enviar prueba</button>'),
+    )}
+    <div class="set-sec">Qué avisar</div>
+    ${group(
+      srow('Operación abierta', 'Cuando la entrada se ejecuta.', sw(d.open, 'telegram.open')),
+      srow('Operación cerrada', 'Por stop, objetivo, la estrategia o a mano, con el resultado.', sw(d.close, 'telegram.close')),
+      srow('Break-even', 'Cuando el stop pasa a tu entrada.', sw(d.be, 'telegram.be')),
+      srow('Take profits parciales', 'Cada TP cobrado.', sw(d.tp, 'telegram.tp')),
+    )}
+    <p class="hint">¿Cómo se consigue el token y el chat ID? Mira <button class="linkbtn" data-v="ayuda" data-help="telegram">Ayuda › Avisos por Telegram</button>.</p>`;
+}
+function setCuenta() {
+  return `
+    <div class="set-sec">Contraseña</div>
+    ${group(
+      srow('Contraseña actual', '', txt('pwCur', '', '••••••••', 'password')),
+      srow('Nueva contraseña', 'Mínimo 8 caracteres.', txt('pwNew', '', '••••••••', 'password')),
+      srow('Repite la nueva', 'Cierra la sesión en los demás navegadores.', `<div class="inl">${txt('pwRep', '', '••••••••', 'password')}<button class="sbtn pri" id="pwGo">Guardar</button></div>`),
+    )}
+    <div class="set-sec">Sesión</div>
+    ${group(
+      srow('Cerrar sesión', 'Sal del panel en este navegador.', '<button class="sbtn warn" id="logoutMenu">Salir</button>'),
+      srow('Versión', 'Neptune Client · MIT · open source', val(`v${esc(S.version)}`)),
+    )}`;
+}
+const dirty = () => setTab === 'piloto' ? JSON.stringify(draft) !== JSON.stringify({ ...S.settings, llm: draft.llm }) : setTab === 'asistente' || setTab === 'avisos';
+function renderSettings(bodyOnly = false) {
+  const box = $('#settings');
+  const [id, title, sub] = TABS.find((t) => t[0] === setTab);
+  const body = { piloto: setPiloto, conexion: setConexion, avisos: setAvisos, asistente: setAsistente, cuenta: setCuenta }[id]();
+  const saves = id === 'piloto' || id === 'asistente' || id === 'avisos';
+  if (bodyOnly && $('#setBody')) {
+    const sc = $('#setBody').scrollTop;
+    $('#setBody').innerHTML = body;
+    $('#setBody').scrollTop = sc;
+    $('#setSave') && ($('#setSave').disabled = !dirty());
+    return;
+  }
+  box.innerHTML = `<div class="set-box">
+    <aside class="set-nav"><div class="ttl">Ajustes</div>${TABS.map(([t, l, , ic]) => `<button class="set-tab${t === id ? ' on' : ''}" data-tab="${t}">${ic}<span>${l}</span></button>`).join('')}</aside>
+    <div class="set-main">
+      <header class="set-h"><div><h2>${title}</h2><p>${sub}</p></div>
+        <div class="set-h-act">${saves ? `<button class="set-save" id="setSave" ${dirty() ? '' : 'disabled'}>Guardar</button>` : ''}<button class="round-x" data-set-close aria-label="Cerrar">${I.x}</button></div></header>
+      <div class="set-body" id="setBody">${body}</div>
+    </div></div>`;
+}
+function openSettings(tab = 'piloto') {
+  setTab = tab;
+  draft = structuredClone({ ...S.settings, llm: { ...S.settings.llm } });
+  closeSheet();
+  $('#menu').hidden = true;
+  $('#settings').hidden = false;
+  renderSettings();
+}
+function closeSettings() {
+  setTab = null;
+  $('#settings').hidden = true;
+  $('#settings').innerHTML = '';
 }
 
-function registro() {
-  return `<div class="page-head"><h1>Registro</h1><p>Cada aviso recibido y cada acción de Neptune. <span class="mut">Últimos ${S.events.length} eventos.</span></p></div>
-  <section class="panel" style="margin-top:14px">${ph('', 'Avisos y acciones', pad(S.events.length))}
-    <div class="feed">${feedRows(S.events)}</div></section>`;
-}
+// ------------------------------------------------------------------ render & chrome
 
-function statusBar() {
-  const hook = lastHook();
-  return `<span class="dot ${S.settings.enabled ? 'live' : 'off'}"></span><b>Neptune v${esc(S.version || '1.0')}</b><span class="hide-sm">MIT · open source</span>
-    <span class="sp"></span>
-    <span class="hide-sm">Último aviso <b>${hook ? time(hook.at) : '—'}</b></span>
-    <span class="hide-sm">Gestión cada 3 s</span>
-    <span><b>${new Date().toLocaleTimeString('es-ES')}</b></span>`;
+function chrome() {
+  const real = S.settings.mode === 'real';
+  const m = $('#mode');
+  m.className = `chip${real ? ' real' : ''}`;
+  $('.lbl', m).textContent = `${real ? 'Real' : 'Simulación'}${S.settings.enabled ? '' : ' · pausa'}`;
+  $('.dot', m).className = `dot${S.settings.enabled ? ' live' : ' off'}`;
+  $('#hook').innerHTML = `<span class="dot ${lastHook() ? '' : 'off'}"></span>Señales <b>${lastHook() ? 'ok' : 'esperando'}</b>`;
+  $('#sbMode').textContent = `${real ? 'real' : 'simulación'} · ${S.settings.enabled ? 'piloto activo' : 'en pausa'}`;
+  $('#ver').textContent = S.version || '2.0';
+  const on = (c) => (view === 'asistente' && c.id === chats.cur ? ' on' : '');
+  const list = chats.list.filter((c) => c.messages.length);
+  $('#sbChats').innerHTML = list.length ? list.map((c) => `<div class="conv${on(c)}" data-chat="${c.id}" role="button" tabindex="0">
+      <svg viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+      <div class="conv-t"><p>${esc(chatTitle(c))}</p></div>
+      <button class="conv-x" data-chat-del="${c.id}" aria-label="Borrar conversación">${I.x}</button></div>`).join('') : '<div class="conv-empty">Aún no hay conversaciones.</div>';
+  $('#mChats').innerHTML = list.length ? list.map((c) => `<button class="m-chatrow${on(c)}" data-chat="${c.id}"><span>${esc(chatTitle(c))}</span></button>`).join('') : '<div class="m-chatrow dim">Aún no hay conversaciones</div>';
+  $$('[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === view && (b.classList.contains('nav-i') || b.classList.contains('m-item'))));
 }
-
-// ------------------------------------------------------------------ render & events
 
 function render() {
   if (!S) return;
-  const real = S.settings.mode === 'real';
-  const m = $('#mode');
-  m.className = `sc${real ? ' real' : ''}`;
-  $('.lbl', m).textContent = `${real ? 'Real' : 'Simulación'}${S.settings.enabled ? '' : ' · pausa'}`;
-  $('.dot', m).className = `dot${S.settings.enabled ? ' live' : ' off'}`;
-  $('#hook').innerHTML = `<span class="dot ${S.secrets.paSecret ? '' : 'off'}"></span>Webhook <b>${S.secrets.paSecret ? 'ok' : 'falta'}</b>`;
-  $('#status').innerHTML = statusBar();
-  $('#ver').textContent = S.version || '1.0';
-  document.querySelectorAll('#nav button').forEach((t) => t.classList.toggle('on', t.dataset.v === view));
-  if (view === 'ajustes') {
-    if (!draft) draft = structuredClone(S.settings);
-    if (render.lastView === 'ajustes') return; // keep the form stable while editing
-  }
-  if (view === 'ayuda' && render.lastView === 'ayuda') return; // don't move the reader
-  $('#view').innerHTML = view === 'panel' ? panel() : view === 'ajustes' ? ajustes() : view === 'conexion' ? conexion() : view === 'ayuda' ? window.NeptuneHelp.html(helpQ) : registro();
+  chrome();
+  if (!$('#stream').hidden) renderStream();
+  loadSparks();
+  if (tradeOpen) renderTrade();
+  const v = $('#view');
+  v.classList.toggle('chatmode', view === 'asistente');
+  // Views that hold the user's input or reading position are not redrawn on live updates.
+  if (view === 'asistente') { if (render.lastView !== 'asistente') renderChat(); render.lastView = view; return; }
+  if (view === 'ayuda') { if (render.lastView !== 'ayuda') v.innerHTML = window.NeptuneHelp.html(helpQ); render.lastView = view; return; }
+  if (view === 'registro' && render.lastView === 'registro') { $('#logList').innerHTML = evRows(S.events, logQ); return; }
+  v.innerHTML = view === 'registro' ? registro() : view === 'historial' ? historial() : trading();
   render.lastView = view;
 }
 const rerender = () => { render.lastView = null; render(); };
-setInterval(() => S && ($('#status').innerHTML = statusBar()), 1000);
+const rerenderSoft = () => { if (view === 'trading') rerender(); if (tradeOpen) renderTrade(); };
+
+function go(v) {
+  view = v;
+  closeSheet();
+  $('#menu').hidden = true;
+  scrollTo(0, 0);
+  rerender();
+}
+const openSheet = () => { $('#sheet').hidden = false; };
+const closeSheet = () => { $('#sheet').hidden = true; };
+function foldSidebar(closed) {
+  document.documentElement.classList.toggle('sb-closed', closed);
+  try { localStorage.setItem('nc-sb', closed ? 'closed' : 'open'); } catch {}
+}
 
 function setPath(obj, path, val) {
   const ks = path.split('.');
@@ -381,55 +993,140 @@ function setPath(obj, path, val) {
 }
 const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
 
+// ------------------------------------------------------------------ events
+
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'chatForm') return;
+  e.preventDefault();
+  ask($('#chatIn').value);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (man) closeManual();
+    else if (tradeOpen) { $('#trade').hidden = true; tradeOpen = null; }
+    else if (!$('#stream').hidden) $('#stream').hidden = true;
+    else if (setTab) closeSettings();
+    else closeSheet();
+  }
+  if (e.target.id === 'chatIn' && e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    ask(e.target.value);
+  }
+});
+
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('#menu, [data-menu]')) $('#menu').hidden = true;
+  if (e.target.id === 'settings') return closeSettings(); // backdrop
+  if (e.target.id === 'stream') { $('#stream').hidden = true; return; }
+  if (e.target.id === 'manual') return closeManual();
+  if (e.target.id === 'trade') { $('#trade').hidden = true; tradeOpen = null; return; }
+  const row = e.target.closest('[data-trade]');
+  if (row && !e.target.closest('button')) { tradeOpen = row.dataset.trade; $('#trade').innerHTML = ''; $('#trade').hidden = false; return renderTrade(); }
+  if (e.target.closest('.composer') && !e.target.closest('button, textarea')) $('#chatIn')?.focus();
+  const conv = e.target.closest('.conv');
+  if (conv && !e.target.closest('.conv-x')) return openChat(conv.dataset.chat);
   const el = e.target.closest('button');
   if (!el) return;
   try {
     if (el.dataset.copyCode !== undefined) return copyText(el.closest('.h-code').querySelector('code').textContent);
-    if (el.dataset.v) { $('#menu').hidden = true; view = el.dataset.v; draft = view === 'ajustes' ? structuredClone(S.settings) : draft; scrollTo(0, 0); return rerender(); }
-    if (el.dataset.tg) { setPath(draft, el.dataset.tg, !getPath(draft, el.dataset.tg)); return rerender(); }
-    if (el.dataset.chip) {
-      const k = el.dataset.chip, v = el.dataset.val;
-      if (k === 'sizing') draft.sizing = v === 'Riesgo %' ? 'risk' : 'margin';
-      else draft[k] = draft[k].includes(v) ? draft[k].filter((x) => x !== v) : [...draft[k], v];
+    if (el.dataset.help) { if (!$('#settings').hidden) closeSettings(true); go('ayuda'); return setTimeout(() => document.getElementById(`h-${el.dataset.help}`)?.scrollIntoView({ block: 'start' }), 50); }
+    if (el.dataset.v) return go(el.dataset.v);
+    if (el.dataset.settings) { if (man) closeManual(); return openSettings(el.dataset.settings); }
+    if (el.dataset.tab) {
+      const keep = draft;
+      openSettings(el.dataset.tab);
+      if (keep) draft = keep; // unsaved changes survive switching tabs
+      return renderSettings();
+    }
+    if (el.dataset.setClose !== undefined) return closeSettings();
+    if (el.dataset.stream !== undefined) { streamQ = ''; $('#stream').innerHTML = ''; $('#stream').hidden = false; return renderStream(); }
+    if (el.dataset.streamClose !== undefined) { $('#stream').hidden = true; return; }
+    if (el.dataset.sheetClose !== undefined) return closeSheet();
+    if (el.id === 'mOpen') return openSheet();
+    if (el.id === 'sbFold') return foldSidebar(true);
+    if (el.id === 'sbOpen') return document.documentElement.classList.contains('sb-closed') && foldSidebar(false);
+    if (el.dataset.menu !== undefined) { $('#menu').hidden = !$('#menu').hidden; return; }
+    if (el.dataset.thinkTog !== undefined) {
+      thinkOpen = !thinkOpen;
+      const live = chatLog.find((x) => x.pending);
+      if (live) $('#liveMsg .think').outerHTML = thinkBlock(live);
+      return;
+    }
+    if (el.dataset.manual !== undefined) return openManual();
+    if (el.dataset.manClose !== undefined) return closeManual();
+    if (el.dataset.manCoin) { man.coin = el.dataset.manCoin; return manRefresh(); }
+    if (el.dataset.manSide) { man.side = el.dataset.manSide; return manRefresh(); }
+    if (el.id === 'manGo') {
+      man.busy = true; renderManual(true);
+      try {
+        const r = await api('POST', '/api/trade/open', { symbol: man.plan.symbol, side: man.plan.side });
+        closeManual();
+        toast(`${r.trade.side === 'LONG' ? 'Long' : 'Short'} ${r.trade.symbol} enviado${r.trade.mode === 'real' ? ' a Bitunix' : ' (simulación)'}`);
+        return go('trading');
+      } catch (err) { man.busy = false; man.error = `No se pudo abrir: ${err.message}.`; return renderManual(true); }
+    }
+    if (el.dataset.tradeClose !== undefined) { $('#trade').hidden = true; tradeOpen = null; return; }
+    if (el.dataset.chartTog !== undefined) {
+      chartOpen = !chartOpen;
+      try { localStorage.setItem('nc-chart', chartOpen ? 'open' : 'closed'); } catch {}
       return rerender();
     }
-    if (el.id === 'tpAdd') { const last = draft.takeProfits.at(-1); draft.takeProfits.push({ r: last ? +(last.r + 1).toFixed(1) : 1, pct: 25 }); return rerender(); }
-    if (el.dataset.tpDel) { draft.takeProfits.splice(Number(el.dataset.tpDel), 1); return rerender(); }
-    if (el.id === 'save') { S = await api('PUT', '/api/settings', draft); draft = structuredClone(S.settings); toast('Estrategia guardada'); return rerender(); }
-    if (el.id === 'discard') { draft = structuredClone(S.settings); return rerender(); }
-    if (el.id === 'reset') { if (!confirm('¿Volver a los valores por defecto?')) return; S = await api('POST', '/api/settings/reset'); draft = structuredClone(S.settings); return rerender(); }
+    if (el.dataset.tradeOk) return tradeDecide(Number(el.dataset.tradeOk), true);
+    if (el.dataset.tradeNo) return tradeDecide(Number(el.dataset.tradeNo), false);
+    if (el.dataset.chat) return openChat(el.dataset.chat);
+    if (el.dataset.chatDel) { if (confirm('¿Borrar este chat?')) deleteChat(el.dataset.chatDel); return; }
+    if (el.dataset.newChat !== undefined) return newChat();
+    if (el.dataset.ask) return ask(el.dataset.ask);
+    if (el.dataset.copyMsg) return copyText(chatLog[Number(el.dataset.copyMsg)]?.content || '');
+    if (el.id === 'chatRetry') { if (chatLog.at(-1)?.role === 'assistant') chatLog.pop(); return answer(); }
+    if (el.id === 'chatSend' && chatBusy) { chatAbort?.abort(); return; }
+    if (el.dataset.sw) { setPath(draft, el.dataset.sw, !getPath(draft, el.dataset.sw)); return renderSettings(true); }
+    if (el.dataset.seg) { const v = el.dataset.val; setPath(draft, el.dataset.seg, v === 'true' ? true : v === 'false' ? false : v); return renderSettings(true); }
+    if (el.id === 'setSave') {
+      if (setTab === 'avisos') {
+        S = await api('PUT', '/api/telegram', { token: $('#tgToken').value, chatId: $('#tgChat').value, open: draft.telegram.open, close: draft.telegram.close, be: draft.telegram.be, tp: draft.telegram.tp });
+        toast('Avisos guardados');
+      } else if (setTab === 'asistente') {
+        S = await api('PUT', '/api/llm', { baseUrl: $('#llmUrl').value.trim() || S.settings.llm.baseUrl, model: $('#llmModel').value, apiKey: $('#llmKey').value });
+        toast('Asistente guardado');
+      } else {
+        S = await api('PUT', '/api/settings', draft);
+        toast('Ajustes guardados');
+      }
+      draft = structuredClone({ ...S.settings, llm: { ...S.settings.llm } });
+      renderSettings();
+      return rerender();
+    }
+    if (el.id === 'toggleAuto') { S = await api('PUT', '/api/settings', { ...S.settings, enabled: !S.settings.enabled }); toast(S.settings.enabled ? 'Siguiendo las señales de Price Action' : 'En pausa: las señales no se abren'); return rerender(); }
     if (el.dataset.copy) return copyText(el.dataset.copy);
     if (el.id === 'rotateHook') {
       if (!confirm('El código actual dejará de valer y tendrás que pegarlo otra vez en la Plataforma. ¿Seguir?')) return;
-      S = await api('POST', '/api/secrets/rotate'); toast('Código nuevo listo'); return rerender();
+      S = await api('POST', '/api/secrets/rotate'); toast('Código nuevo listo'); return renderSettings();
     }
-    if (el.id === 'saveKeys') { S = await api('PUT', '/api/secrets', { apiKey: $('#apiKey').value, apiSecret: $('#apiSecret').value }); toast('Claves guardadas'); return rerender(); }
+    if (el.id === 'saveKeys') { S = await api('PUT', '/api/secrets', { apiKey: $('#apiKey').value, apiSecret: $('#apiSecret').value }); toast('Claves guardadas'); return renderSettings(); }
     if (el.id === 'testKeys') { const r = await api('POST', '/api/exchange/test'); return toast(r.ok ? `Conectado · disponible ${Number(r.available).toFixed(2)} USDT` : r.error, !r.ok); }
+    if (el.id === 'refCheck') { toast('Verificando…'); S = await api('POST', '/api/referral/check'); toast(S.referral.ok ? 'Cuenta verificada' : S.referral.message || 'Sin verificar', !S.referral.ok); return renderSettings(); }
+    if (el.id === 'tgTest') { toast('Enviando…'); const r = await api('POST', '/api/telegram/test'); return toast(r.ok ? 'Mensaje enviado: mira tu Telegram' : r.error, !r.ok); }
+    if (el.id === 'tgClear') { S = await api('PUT', '/api/telegram', { clearToken: true }); toast('Token borrado'); return renderSettings(); }
+    if (el.id === 'llmClearKey') { S = await api('PUT', '/api/llm', { clearKey: true }); toast('Key borrada'); return renderSettings(); }
+    if (el.id === 'llmTest') { toast('Probando…'); const r = await api('POST', '/api/llm/test'); return toast(r.ok ? `El modelo responde: ${r.reply}` : r.error, !r.ok); }
     if (el.id === 'modeBtn') {
-      if (S.settings.mode === 'real') { S = await api('POST', '/api/mode', { mode: 'paper' }); toast('Simulación activada'); return rerender(); }
+      if (S.settings.mode === 'real') { S = await api('POST', '/api/mode', { mode: 'paper' }); toast('Simulación activada'); renderSettings(); return rerender(); }
       $('#realConfirm').value = '';
-      return $('#realModal').classList.add('open');
+      $('#realModal').hidden = false;
+      return $('#realConfirm').focus();
     }
-    if (el.id === 'realGo') { S = await api('POST', '/api/mode', { mode: 'real', confirm: $('#realConfirm').value }); $('#realModal').classList.remove('open'); toast('Modo REAL activado'); return rerender(); }
-    if (el.dataset.close !== undefined) return el.closest('.modal').classList.remove('open');
+    if (el.id === 'realGo') { S = await api('POST', '/api/mode', { mode: 'real', confirm: $('#realConfirm').value }); $('#realModal').hidden = true; toast('Modo REAL activado'); if (setTab) renderSettings(); return rerender(); }
+    if (el.dataset.close !== undefined) { el.closest('.dlg').hidden = true; return; }
     if (el.dataset.closeTrade) { if (!confirm('¿Cerrar o cancelar esta operación?')) return; S = await api('POST', `/api/trades/${el.dataset.closeTrade}/close`); toast('Hecho'); return rerender(); }
-    if (el.id === 'testSetup') { S = await api('POST', '/api/test-setup'); view = 'panel'; toast('Setup de prueba lanzado'); return rerender(); }
-    if (el.dataset.menu !== undefined) { const m = $('#menu'); m.hidden = !m.hidden; m.classList.toggle('top', el.classList.contains('top-avatar')); return; }
-    if (el.id === 'pwOpen') {
-      $('#menu').hidden = true;
-      ['#pwCur', '#pwNew', '#pwRep'].forEach((q) => ($(q).value = ''));
-      $('#pwModal').classList.add('open');
-      return $('#pwCur').focus();
-    }
+    if (el.id === 'testSetup') { S = await api('POST', '/api/test-setup'); toast('Señal de prueba enviada'); return go('trading'); }
     if (el.id === 'pwGo') {
       if ($('#pwNew').value !== $('#pwRep').value) return toast('Las contraseñas nuevas no coinciden', true);
       await api('PUT', '/api/password', { current: $('#pwCur').value, next: $('#pwNew').value });
-      $('#pwModal').classList.remove('open');
+      ['#pwCur', '#pwNew', '#pwRep'].forEach((q) => ($(q).value = ''));
       return toast('Contraseña cambiada');
     }
-    if (el.id === 'logout' || el.id === 'logoutMenu') { await api('POST', '/api/logout'); location.href = '/login'; }
+    if (el.id === 'logoutMenu') { await api('POST', '/api/logout'); location.href = '/login'; }
   } catch (err) {
     toast(err.message, true);
   }
@@ -437,23 +1134,27 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.id === 'chatIn') return grow(el);
+  if (el.id === 'streamQ') { streamQ = el.value; $('#streamList').innerHTML = evRows(S.events, streamQ); return; }
+  if (el.id === 'logQ') { logQ = el.value; $('#logList').innerHTML = evRows(S.events, logQ); return; }
   if (el.id === 'helpQ') {
     helpQ = el.value;
     const pos = el.selectionStart;
-    rerender();
+    $('#view').innerHTML = window.NeptuneHelp.html(helpQ);
     const q = $('#helpQ');
     q.focus();
     q.setSelectionRange(pos, pos);
     return;
   }
-  if (!draft) return;
-  if (el.dataset.f) {
-    if (el.dataset.f === 'coins' || el.dataset.f === 'excludeCoins') draft[el.dataset.f] = el.value.split(/[\s,]+/).map((c) => c.toUpperCase()).filter(Boolean);
-    else setPath(draft, el.dataset.f, el.type === 'number' ? Number(el.value) : el.value);
-  }
-  if (el.dataset.tp !== undefined) draft.takeProfits[Number(el.dataset.tp)][el.dataset.k] = Number(el.value);
+  if (el.id === 'llmModel') { draft.llm.model = el.value; return; }
+  if (el.id === 'tgChat') { draft.telegram.chatId = el.value.trim(); return; }
+  if (el.id === 'manCoin') { man.coin = el.value; man.error = ''; return manRefresh(450); }
+  if (!draft || !el.dataset.f) return;
+  const n = Number(String(el.value).replace(',', '.'));
+  el.classList.toggle('bad', !Number.isFinite(n) || el.value.trim() === '');
+  if (Number.isFinite(n) && el.value.trim() !== '') setPath(draft, el.dataset.f, n);
+  if ($('#setSave')) $('#setSave').disabled = !dirty();
 });
-document.addEventListener('change', (e) => { if (e.target.dataset.tp !== undefined || e.target.tagName === 'SELECT') rerender(); });
 
 function connect() {
   const es = new EventSource('/api/stream');
@@ -464,6 +1165,6 @@ function endBoot() {
   const html = document.documentElement;
   if (!html.classList.contains('booting')) return;
   try { sessionStorage.removeItem('neptune-boot'); } catch {}
-  setTimeout(() => { $('#boot').classList.add('fade'); setTimeout(() => html.classList.remove('booting'), 500); }, 250);
+  setTimeout(() => { $('#boot').classList.add('fade'); setTimeout(() => html.classList.remove('booting'), 500); }, 900);
 }
 api('GET', '/api/state').then((d) => { S = d; render(); endBoot(); connect(); }).catch(endBoot);

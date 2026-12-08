@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Neptune: instalador de un comando para Ubuntu/Debian.
+# Neptune Client: instalador de un comando para Ubuntu/Debian.
 #   curl -fsSL https://raw.githubusercontent.com/Punkchainer/neptune/main/install.sh | sudo bash
 set -euo pipefail
 REPO="${REPO:-https://github.com/Punkchainer/neptune}"
@@ -7,7 +7,7 @@ DIR="${DIR:-/opt/neptune}"
 PORT="${PORT:-8080}"
 
 [ "$(id -u)" -eq 0 ] || { echo "Ejecuta con sudo."; exit 1; }
-echo "==> Neptune · open source"
+echo "==> Neptune Client · open source"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "==> Instalando Docker…"
@@ -43,7 +43,7 @@ fi
 IP="$(curl -fsS4 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
 cat <<MSG
 
-  Listo. Neptune está en marcha (modo SIMULACIÓN).
+  Listo. Neptune Client está en marcha (modo SIMULACIÓN, piloto automático).
 
   Panel:       http://$IP:$PORT
   Contraseña:  $PASS
@@ -51,6 +51,7 @@ cat <<MSG
   1. Entra al panel y, en Conexión, copia tu código de conexión (NEP-…).
   2. En la Plataforma › Configuración › Webhooks pulsa «Kit de Desarrollo»
      y pégalo.
-  3. Ajusta tu estrategia (TPs, break-even, tamaño) y mira cómo opera.
+  3. En Piloto automático elige % de la cuenta, apalancamiento, stop,
+     take profit y break-even, y mira cómo opera.
 
 MSG
