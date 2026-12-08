@@ -2,13 +2,13 @@
 // registered with PunkChainer's referral link: the client reads the UID behind the API keys
 // and asks Price Action, signed with the webhook secret Price Action knows. Simulation is free.
 //
-// PREPARED, OFF: it switches on with NEPTUNE_REFERRAL_CHECK=1 (once Price Action has
-// /api/integrations/client/verify live). NEPTUNE_REFERRAL_URL overrides the endpoint.
+// ON by default since 2026-12-08 (Price Action's /api/integrations/client/verify is live).
+// NEPTUNE_REFERRAL_URL overrides the endpoint.
 import crypto from 'node:crypto';
 import { bitunix } from './bitunix.mjs';
 import { db, load, save } from './store.mjs';
 
-export const referralOn = () => process.env.NEPTUNE_REFERRAL_CHECK === '1';
+export const referralOn = () => true;
 const URL_ = () => process.env.NEPTUNE_REFERRAL_URL || 'https://priceaction.ai/api/integrations/client/verify';
 const DAY = 24 * 3600_000;
 const GRACE = 3 * DAY; // Price Action unreachable: the last good answer still counts this long

@@ -51,8 +51,8 @@
 |---|---|
 | **Un VPS** | Ubuntu 22.04 / 24.04 o Debian 12, con **1 GB de RAM** y 1 CPU. Cualquier proveedor sirve. |
 | **Acceso root** | El usuario `root` o un usuario con `sudo`. |
-| **Plan Pro en la Plataforma** | La Estrategia 3K es del plan Pro. |
-| **Cuenta de Bitunix** | Solo para el modo real. Para simular no hace falta. |
+| **Plan Plus o Pro en la Plataforma** | Las señales solo llegan a cuentas con plan. |
+| **Cuenta de Bitunix** | Solo para el modo real, y debe estar registrada con el enlace de referido de PunkChainer. Para simular no hace falta. |
 
 Tiempo estimado: **10 minutos**.
 
@@ -170,6 +170,8 @@ Toda la configuración está explicada en **Ayuda**, dentro del panel.
 2. Pon tu cuenta de futuros en **modo one-way** (posición única).
 3. En Neptune › **Conexión**, pega la API key y el secret, pulsa **Guardar** y después **Probar conexión**: verás tu saldo disponible.
 4. Pulsa **Pasar a real** y escribe `ACEPTO`.
+
+El modo real es solo para cuentas de Bitunix registradas con el enlace de referido de PunkChainer. Al pasar a real, Neptune lee el UID de la cuenta de tus claves y lo verifica con la Plataforma (y luego cada 12 h). Si no es referida, verás el aviso y el enlace para registrarte. La simulación es libre.
 
 Las operaciones que ya estaban abiertas siguen en el modo en que se abrieron. Empieza con poco margen.
 
