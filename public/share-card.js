@@ -1,6 +1,6 @@
 /*
- * NeptuneX share card: a black banner in the style of neptunex.ai (neural planet, full logo:
- * mark + wordmark) with the trade's ROI, and a QR code to https://priceaction.ai.
+ * NeptuneX share card: a black banner in the style of neptunex.ai (neural planet, the NeptuneX
+ * wordmark) with the trade's ROI, and a QR code to https://priceaction.ai.
  * No dependencies; the same file runs in the NeptuneX web app and in Neptune Client.
  *
  *   NXShare.open({ symbol, side, leverage, roi, entry, price, closed, at, lang })
@@ -14,8 +14,8 @@
   // QR for https://priceaction.ai (version 2, level M), one row per string.
   const QR = '1111111011001010001111111,1000001001000110101000001,1011101011111101101011101,1011101001111111001011101,1011101001110010001011101,1000001011010110001000001,1111111010101010101111111,0000000001010000100000000,1010001101101011000100101,0110100101101101111101011,1111111010010001011111101,1010100111001001001001000,0101111110110001101000001,0110110011000001101100011,1111111000110111010001101,0010100100000010010111000,1110111011011001111110010,0000000011001100100010001,1111111010101110101010001,1000001001111011100010001,1011101001100111111110001,1011101001000101010010110,1011101010110000110111011,1000001001100100100110000,1111111010011100100001001';
   const T = {
-    en: { long: 'Long', short: 'Short', entry: 'Entry price', last: 'Last price', exit: 'Exit price', scan: 'Trade the signals', closedTag: 'Closed', share: 'Share', save: 'Download', copy: 'Copy image', copied: 'Image copied', close: 'Close', title: 'Share trade', text: 'My trade with NeptuneX' },
-    es: { long: 'Long', short: 'Short', entry: 'Precio de entrada', last: '\u00daltimo precio', exit: 'Precio de salida', scan: 'Opera las se\u00f1ales', closedTag: 'Cerrada', share: 'Compartir', save: 'Descargar', copy: 'Copiar imagen', copied: 'Imagen copiada', close: 'Cerrar', title: 'Compartir operaci\u00f3n', text: 'Mi operaci\u00f3n con NeptuneX' },
+    en: { long: 'Long', short: 'Short', entry: 'Entry price', last: 'Last price', exit: 'Exit price', closedTag: 'Closed', share: 'Share', save: 'Download', copy: 'Copy image', copied: 'Image copied', close: 'Close', title: 'Share trade', text: 'My trade with NeptuneX' },
+    es: { long: 'Long', short: 'Short', entry: 'Precio de entrada', last: '\u00daltimo precio', exit: 'Precio de salida', closedTag: 'Cerrada', share: 'Compartir', save: 'Descargar', copy: 'Copiar imagen', copied: 'Imagen copiada', close: 'Cerrar', title: 'Compartir operaci\u00f3n', text: 'Mi operaci\u00f3n con NeptuneX' },
   };
   const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
   const UP = '#34d399', DOWN = '#f87171';
@@ -114,7 +114,7 @@
   async function render(o) {
     const L = T[o.lang] || T.en;
     try { await Promise.all([document.fonts?.load(`600 40px Inter`), document.fonts?.load(`400 40px Inter`)]); } catch {}
-    const [mark, word] = await loadBrand();
+    const [, word] = await loadBrand();
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
@@ -133,11 +133,10 @@
     ctx.fillStyle = low; ctx.fillRect(0, SPLIT - 220, W, 220);
     ctx.restore();
 
-    // full logo: mark + wordmark
-    const LY = 78;
-    if (mark) { ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.35)'; ctx.shadowBlur = 10; ctx.drawImage(mark, PAD, LY, 60, 60); ctx.restore(); }
-    if (word) ctx.drawImage(word, PAD + (mark ? 76 : 0), LY + 13, 34 * (1594 / 368), 34);
-    else { ctx.font = `600 40px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('NeptuneX', PAD + 76, LY + 44); }
+    // the NeptuneX wordmark, big (no planet)
+    const LH = 62;
+    if (word) ctx.drawImage(word, PAD, 72, LH * (1594 / 368), LH);
+    else { ctx.font = `600 64px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('NeptuneX', PAD, 128); }
 
     // symbol | side leverage
     const up = Number(o.roi) >= 0, tone = up ? UP : DOWN;
@@ -183,9 +182,9 @@
     // bottom band: date, link and QR
     ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, SPLIT, W, H - SPLIT);
 
-    if (mark) ctx.drawImage(mark, PAD, 978, 64, 64);
-    ctx.font = `500 36px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(L.scan, PAD + 88, 1006);
-    ctx.font = `400 30px ${FONT}`; ctx.fillStyle = '#a1a1a1'; ctx.fillText('priceaction.ai', PAD + 88, 1046);
+    // the tagline, in English in every language
+    ctx.font = `600 44px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('AI Trading', PAD, 1010);
+    ctx.font = `400 30px ${FONT}`; ctx.fillStyle = '#a1a1a1'; ctx.fillText('The Future of Trading is Today', PAD, 1056);
     ctx.font = `400 30px ${FONT}`; ctx.fillStyle = '#8a8a8a'; ctx.fillText(fmtDate(o.at), PAD, 1150);
 
     const rows = QR.split(','), n = rows.length, box = 236, qx = W - PAD - box, qy = 960, q = 16;
@@ -243,7 +242,7 @@
     const file = new File([blob], name, { type: 'image/png' });
     const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      btn(L.share, async () => { try { await navigator.share({ files: [file], title: 'NeptuneX' }); } catch {} }, true);
+      btn(L.share, async () => { try { await navigator.share({ files: [file] }); } catch {} }, true);
     }
     btn(L.save, download, !act.children.length);
     if (window.isSecureContext && navigator.clipboard && window.ClipboardItem) {
