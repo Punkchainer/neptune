@@ -53,20 +53,36 @@ export async function checkReferral() {
     // Price Action checks that this call comes from the IP of the webhook it sends the
     // signals to (an IPv4 almost always): ask over IPv4 first, so a dual-stack VPS does
     // not show up with its IPv6 address.
-    const r = await post4(URL_(), headers, body).catch(() =>
-      fetch(URL_(), { method: 'POST', headers, body, signal: AbortSignal.timeout(15_000) })
-        .then(async (x) => ({ status: x.status, text: await x.text() })),
-    );
+    let first = null;
+    const r = await post4(URL_(), headers, body).catch((e4) => {
+      first = e4;
+      return fetch(URL_(), { method: 'POST', headers, body, signal: AbortSignal.timeout(15_000) })
+        .then(async (x) => ({ status: x.status, text: await x.text() }))
+        .catch((e) => { throw new Error(netWhy(e, first)); });
+    });
     let d = {};
     try { d = JSON.parse(r.text); } catch {}
     if (r.status >= 500 || r.status === 429 || d.reason === 'unavailable') throw new Error(d.message || `Price Action respondió ${r.status}`);
     return remember({ ok: d.ok === true, uid, reason: d.reason || (d.ok ? 'ok' : 'denied'), message: d.message || '', referralUrl: d.referralUrl || null });
   } catch (e) {
     // Unreachable: keep the verdict we had (referralOk() applies the grace period).
-    state = { ...state, uid, message: `No se pudo verificar ahora (${e.message}).` };
+    state = { ...state, uid, message: `No se pudo conectar con priceaction.ai: ${e.message}` };
     save('referral', state);
     return state;
   }
+}
+
+/** "fetch failed" says nothing: the real network error (DNS, refused, timeout, certificate…) and what to do. */
+function netWhy(e, first) {
+  const errs = [e?.cause, e, first?.cause, first].filter(Boolean);
+  const code = errs.map((x) => x.code).find(Boolean) || '';
+  const raw = errs.map((x) => x.message).find((m) => m && m !== 'fetch failed') || e?.message || 'error de red';
+  const hint = /ENOTFOUND|EAI_AGAIN/.test(code) ? 'tu servidor no resuelve el nombre (DNS)'
+    : /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH/.test(code) ? 'la conexión está bloqueada (cortafuegos, proxy o red)'
+    : /TIMEOUT|ETIMEDOUT/i.test(code + raw) ? 'no responde a tiempo (cortafuegos o red lenta)'
+    : /CERT|SSL|TLS|SELF_SIGNED/i.test(code + raw) ? 'certificado no válido (hora del sistema mal o un proxy intercepta HTTPS)'
+    : '';
+  return `${hint ? `${hint}. ` : ''}${code ? `${code} · ` : ''}${raw}`;
 }
 
 /** POST over IPv4 only → { status, text }. */
