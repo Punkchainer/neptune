@@ -275,7 +275,7 @@ function tradeChart(closes, live, levels, W, H = 240) {
       <filter id="tcg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     ${[0.2, 0.4, 0.6, 0.8].map((f) => `<line x1="0" x2="${pw}" y1="${10 + f * (H - 20)}" y2="${10 + f * (H - 20)}" stroke="#fff" stroke-opacity=".035"/>`).join('')}
     ${marks.map((l) => `<line x1="0" x2="${pw}" y1="${Y(l.value)}" y2="${Y(l.value)}" stroke="${l.color}" stroke-opacity=".55" stroke-dasharray="4 4"/>`).join('')}
-    <path d="${d} L${ex.toFixed(1)},${H} L${X(0).toFixed(1)},${H} Z" fill="url(#tca)"/>
+    <path d="${d} L${ex.toFixed(1)},${H} L${X(0).toFixed(1)},${H} Z" fill="url(#tca)" stroke="none"/>
     <path d="${d}" pathLength="1" fill="none" stroke="url(#tcl)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" filter="url(#tcg)" class="${tradeChart.drawn ? '' : 'tc-draw'}"/>
     <circle cx="${ex}" cy="${ey}" r="4" fill="#fff" class="tc-ring"/><circle cx="${ex}" cy="${ey}" r="3" fill="#fff" filter="url(#tcg)"/>
     <line x1="${ex}" x2="${pw}" y1="${ey}" y2="${ey}" stroke="#fff" stroke-opacity=".3" stroke-dasharray="1 3"/>

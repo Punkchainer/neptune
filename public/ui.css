@@ -194,6 +194,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .dcard-h span:last-child { text-transform: none; letter-spacing: 0; color: rgba(255,255,255,.55); }
 #tradeChart { width: 100%; min-height: 240px; }
 .tc { display: block; overflow: visible; }
+.tc text { stroke: none; }
 .tc-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tc-draw 1.8s ease-out forwards; }
 @keyframes tc-draw { to { stroke-dashoffset: 0; } }
 .tc-ring { transform-box: fill-box; transform-origin: center; animation: tc-ring 2s ease-out infinite; }
