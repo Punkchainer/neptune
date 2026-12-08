@@ -69,7 +69,7 @@
     'Lo único que cambias. Valen para las operaciones nuevas.',
     table(['Ajuste', 'Estrategia', 'Tu %'], [
       ['% de la cuenta', '—', 'Margen de cada operación = este % de tu saldo disponible (5 % por defecto).'],
-      ['Operaciones a la vez', '—', 'Cuántas puede haber abiertas o pendientes, de 1 a 20 (5 por defecto). Siempre una sola por par.'],
+      ['Operaciones a la vez', '—', 'Cuántas puede haber abiertas o pendientes, de 1 a 20 (8 por defecto). Siempre una sola por par.'],
       ['Apalancamiento', 'El que trae cada señal.', 'Uno fijo para todas.'],
       ['Stop loss', 'El stop exacto de la señal.', 'A este % del precio desde la entrada.'],
       ['Take profit', 'Los TPs parciales y la salida de la estrategia.', 'Un solo objetivo a este % del precio.'],

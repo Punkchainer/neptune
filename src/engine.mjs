@@ -22,7 +22,7 @@ export const changed = () => listeners.forEach((fn) => fn());
 
 // Fixed safety (not settings): the autopilot keeps them for everybody.
 export const LIMITS = {
-  maxOpen: 5, // default trades open or pending at once (the user's setting, 1–maxOpenCap)
+  maxOpen: 8, // default trades open or pending at once (the user's setting, 1–maxOpenCap)
   maxOpenCap: 20,
   maxAgeSec: 180, // older signals are ignored
   entryExpiryMin: 15, // an entry limit not filled by then is cancelled
@@ -137,7 +137,10 @@ async function refuse(d, s) {
   if (db.trades.some((t) => t.setupId === d.setupId)) return 'ya recibida (no se repite)';
   if (!s.enabled && !d.manual) return 'el piloto automático está en pausa';
   const act = live();
-  if (act.length + inflight.size / 2 >= maxOpen()) return `ya hay ${act.length} operaciones activas (máximo ${maxOpen()})`;
+  // the others being opened right now count too (this signal's own reservation does not): checked before any
+  // await, so a burst of signals can never get past the limit together
+  const opening = [...reserving].filter((id) => id !== d.setupId && !act.some((t) => t.setupId === id)).length;
+  if (act.length + opening >= maxOpen()) return `ya hay ${act.length + opening} operaciones activas o abriéndose (máximo ${maxOpen()})`;
   if (act.some((t) => t.symbol === d.pair)) return `ya hay una operación activa en ${d.pair}`;
   const age = (Date.now() - Date.parse(d.openedAt)) / 1000;
   if (Number.isFinite(age) && age > LIMITS.maxAgeSec) return `la señal llegó tarde (${Math.round(age)} s)`;
@@ -181,6 +184,7 @@ function plan(d, s, entry, pair) {
 // Signals (and pairs) being opened right now: checked and reserved synchronously, so two
 // copies of the same signal arriving at the same time can never both get through.
 const inflight = new Set();
+const reserving = new Set(); // the setupIds of the signals being opened (each holds one slot of maxOpen)
 
 /** A new signal, normalised from any strategy's format. */
 export async function onSignalOpen(raw) {
@@ -198,15 +202,21 @@ export async function onSignalOpen(raw) {
   if (!d.pair || !d.side) return log('skip', 'Señal sin par o sin lado: ignorada.');
   if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. El piloto automático la sigue.`);
   const s = db.settings;
-  const why = inflight.has(d.setupId) ? 'ya recibida (no se repite)' : inflight.has(d.pair) ? `ya hay una operación activa en ${d.pair}` : await refuse(d, s);
-  if (why) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${why}.`, { setupId: d.setupId });
+  const busy = inflight.has(d.setupId) ? 'ya recibida (no se repite)' : inflight.has(d.pair) ? `ya hay una operación activa en ${d.pair}` : null;
+  if (busy) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${busy}.`, { setupId: d.setupId });
+  // reserve the slot BEFORE any await: refuse() waits for the balance (Bitunix), and signals that arrived meanwhile
+  // used to pass the limit check together, so a burst could open more trades than the limit
   inflight.add(d.setupId);
   inflight.add(d.pair);
+  reserving.add(d.setupId);
   try {
+    const why = await refuse(d, s);
+    if (why) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${why}.`, { setupId: d.setupId });
     return await openTrade(d, s);
   } finally {
     inflight.delete(d.setupId);
     inflight.delete(d.pair);
+    reserving.delete(d.setupId);
   }
 }
 
