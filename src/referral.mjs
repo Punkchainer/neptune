@@ -5,6 +5,7 @@
 // ON by default since 2026-12-08 (Price Action's /api/integrations/client/verify is live).
 // NEPTUNE_REFERRAL_URL overrides the endpoint.
 import crypto from 'node:crypto';
+import https from 'node:https';
 import { bitunix } from './bitunix.mjs';
 import { db, load, save } from './store.mjs';
 
@@ -44,17 +45,20 @@ export async function checkReferral() {
   }
   const body = JSON.stringify({ uid, ts: Date.now() });
   try {
-    const r = await fetch(URL_(), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-client-key': crypto.createHash('sha256').update(secret).digest('hex'),
-        'x-webhook-signature': `sha256=${crypto.createHmac('sha256', secret).update(body).digest('hex')}`,
-      },
-      body,
-      signal: AbortSignal.timeout(15_000),
-    });
-    const d = await r.json().catch(() => ({}));
+    const headers = {
+      'content-type': 'application/json',
+      'x-client-key': crypto.createHash('sha256').update(secret).digest('hex'),
+      'x-webhook-signature': `sha256=${crypto.createHmac('sha256', secret).update(body).digest('hex')}`,
+    };
+    // Price Action checks that this call comes from the IP of the webhook it sends the
+    // signals to (an IPv4 almost always): ask over IPv4 first, so a dual-stack VPS does
+    // not show up with its IPv6 address.
+    const r = await post4(URL_(), headers, body).catch(() =>
+      fetch(URL_(), { method: 'POST', headers, body, signal: AbortSignal.timeout(15_000) })
+        .then(async (x) => ({ status: x.status, text: await x.text() })),
+    );
+    let d = {};
+    try { d = JSON.parse(r.text); } catch {}
     if (r.status >= 500 || r.status === 429 || d.reason === 'unavailable') throw new Error(d.message || `Price Action respondió ${r.status}`);
     return remember({ ok: d.ok === true, uid, reason: d.reason || (d.ok ? 'ok' : 'denied'), message: d.message || '', referralUrl: d.referralUrl || null });
   } catch (e) {
@@ -63,6 +67,21 @@ export async function checkReferral() {
     save('referral', state);
     return state;
   }
+}
+
+/** POST over IPv4 only → { status, text }. */
+function post4(url, headers, body) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: 'POST', family: 4, headers: { ...headers, 'content-length': Buffer.byteLength(body) }, timeout: 15_000 }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { text += c; });
+      res.on('end', () => resolve({ status: res.statusCode || 0, text }));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end(body);
+  });
 }
 
 export function startReferral(onDenied) {

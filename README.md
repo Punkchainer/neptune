@@ -173,6 +173,8 @@ Toda la configuración está explicada en **Ayuda**, dentro del panel.
 
 El modo real es solo para cuentas de Bitunix registradas con el enlace de referido de PunkChainer. Al pasar a real, Neptune lee el UID de la cuenta de tus claves y lo verifica con la Plataforma (y luego cada 12 h). Si no es referida, verás el aviso y el enlace para registrarte. La simulación es libre.
 
+La verificación tiene que salir de la misma IP que el webhook conectado a la Plataforma. Si cambias de VPS o de IP, genera un código nuevo en **Conexión** y vuelve a conectarlo.
+
 Las operaciones que ya estaban abiertas siguen en el modo en que se abrieron. Empieza con poco margen.
 
 ---
