@@ -34,6 +34,7 @@ const I = {
   play: '<svg viewBox="0 0 24 24"><path d="m6 3 14 9-14 9V3z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M14 4h4v16h-4zM6 4h4v16H6z"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>',
   bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   zap: '<svg viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>',
 };
@@ -453,7 +454,19 @@ function renderTrade() {
   $('#tradeRest').innerHTML = `${ladder(t)}
     <div class="dcard dgrid">${cell('Símbolo', esc(t.symbol))}${cell('Lado', `<span class="side ${t.side}">${t.side === 'LONG' ? 'Long' : 'Short'}</span>`)}${cell('Entrada', fmtP(t, t.entry), 'mono')}${cell('Precio', fmtP(t, t.last), 'mono')}${cell('P&L', pend ? '—' : usd(u), `mono ${tone(u)}`)}${cell('ROI', pend ? '—' : pctf(roi), `mono ${tone(roi)}`)}</div>
     <div class="dcard dgrid">${cell('Cantidad', `${pend ? 0 : fmtN(t.qtyOpen)} / ${fmtN(t.qty)}`, 'mono')}${cell('Apalancamiento', `${t.leverage}x`)}${cell('Stop loss', `${fmtP(t, t.stop)}${t.beDone ? ' · BE' : ''}`, 'mono')}${cell('Margen', `$${num(marginOf(t))}`, 'mono')}${cell('Abierta', pend ? `pendiente · caduca ${time(t.expiresAt)}` : ago(t.openedAt))}${cell('Estrategia', esc(stratName(t.strategy)))}</div>
-    <div class="dact"><button class="sbtn warn" data-close-trade="${t.id}">${pend ? 'Cancelar la orden' : 'Cerrar la posición'}</button></div>`;
+    <div class="dact">${pend ? '' : `<button class="sbtn" data-share="${t.id}">${I.share}Compartir</button>`}<button class="sbtn warn" data-close-trade="${t.id}">${pend ? 'Cancelar la orden' : 'Cerrar la posición'}</button></div>`;
+}
+
+/** Opens the NeptuneX share card (ROI banner with the QR to priceaction.ai) for a trade. */
+function shareCard(id) {
+  const t = S.trades.find((x) => x.id === id);
+  if (!t || !window.NXShare) return;
+  const closed = t.status === 'closed';
+  const fills = (t.fills || []).filter((f) => f.qty > 0);
+  const q = fills.reduce((n, f) => n + f.qty, 0);
+  const exit = closed ? (q ? fills.reduce((n, f) => n + f.price * f.qty, 0) / q : t.last) : t.last;
+  const u = closed ? t.realized : unreal(t) + t.realized;
+  window.NXShare.open({ symbol: t.symbol, side: t.side, leverage: t.leverage, roi: (u / marginOf(t)) * 100, entry: t.entry, price: exit, closed, at: closed ? t.closedAt : Date.now(), lang: 'es' });
 }
 
 function trading() {
@@ -517,7 +530,7 @@ function trading() {
           <span class="two lg-only"><span class="px">${fmtP(t, t.stop)}</span><small>${t.beDone ? 'en break-even' : 'sin BE'}</small></span>
           <span class="two lg-only"><span>$${num(marginOf(t))}</span><small>${pend ? 0 : fmtN(t.qtyOpen)}/${fmtN(t.qty)}</small></span>
           <span class="lg-only">${pend ? '—' : ago(t.openedAt)}</span>
-          <button class="x-btn" data-close-trade="${t.id}">${pend ? 'Cancelar' : 'Cerrar'}</button>
+          <span class="row-act">${pend ? '' : `<button class="share-btn" data-share="${t.id}" title="Compartir" aria-label="Compartir ${esc(t.coin)}">${I.share}</button>`}<button class="x-btn" data-close-trade="${t.id}">${pend ? 'Cancelar' : 'Cerrar'}</button></span>
           <div class="tps">${t.tps.map((x) => `<span class="tp${x.done ? ' done' : ''}">TP${x.n ?? ''} ${fmtP(t, x.price)}</span>`).join('')}${t.tp ? `<span class="tp">Objetivo ${fmtP(t, t.tp)}</span>` : '<span class="tp">el resto lo cierra la estrategia</span>'}</div>
         </div>`;
       }).join('')}</div>` : '<div class="empty">Sin operaciones abiertas · el piloto espera la próxima señal</div>'}
@@ -546,7 +559,7 @@ function historial() {
   <section class="card">
     <div class="card-h"><div><div class="k">Archivo</div><h3>Historial</h3></div><span class="pill">${closed.length}</span></div>
     ${closed.length ? `<div class="list">
-      <div class="row head hist"><span>Símbolo</span><span class="lg-only">Estrategia</span><span class="lg-only">Entrada</span><span class="md-hide">Salida</span><span>Resultado</span><span class="lg-only">Fecha</span></div>
+      <div class="row head hist"><span>Símbolo</span><span class="lg-only">Estrategia</span><span class="lg-only">Entrada</span><span class="md-hide">Salida</span><span>Resultado</span><span class="lg-only">Fecha</span><span></span></div>
       ${closed.slice(0, 300).map((t) => `<div class="row hist">
         <span class="sym"><b>${esc(t.coin)} <span class="side ${t.side}">${t.side === 'LONG' ? 'Long' : 'Short'}</span></b><small>${day(t.closedAt || t.createdAt)} ${time(t.closedAt || t.createdAt)} · ${t.mode === 'real' ? 'real' : 'sim'}</small></span>
         <span class="lg-only">${esc(stratName(t.strategy))}</span>
@@ -554,6 +567,7 @@ function historial() {
         <span class="md-hide dim">${esc(t.exitReason || '')}</span>
         <span class="${t.status === 'cancelled' ? 'dim' : tone(t.realized)}">${t.status === 'cancelled' ? 'no entró' : usd(t.realized)}</span>
         <span class="lg-only dim">${day(t.closedAt || t.createdAt)}</span>
+        <span class="row-act">${t.status === 'closed' ? `<button class="share-btn" data-share="${t.id}" title="Compartir" aria-label="Compartir ${esc(t.coin)}">${I.share}</button>` : ''}</span>
       </div>`).join('')}</div>` : '<div class="empty">Aún no hay operaciones cerradas</div>'}
   </section>`;
 }
@@ -1118,6 +1132,7 @@ document.addEventListener('click', async (e) => {
     }
     if (el.id === 'realGo') { S = await api('POST', '/api/mode', { mode: 'real', confirm: $('#realConfirm').value }); $('#realModal').hidden = true; toast('Modo REAL activado'); if (setTab) renderSettings(); return rerender(); }
     if (el.dataset.close !== undefined) { el.closest('.dlg').hidden = true; return; }
+    if (el.dataset.share) return shareCard(el.dataset.share);
     if (el.dataset.closeTrade) { if (!confirm('¿Cerrar o cancelar esta operación?')) return; S = await api('POST', `/api/trades/${el.dataset.closeTrade}/close`); toast('Hecho'); return rerender(); }
     if (el.id === 'testSetup') { S = await api('POST', '/api/test-setup'); toast('Señal de prueba enviada'); return go('trading'); }
     if (el.id === 'pwGo') {

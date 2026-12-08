@@ -216,7 +216,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return serveFile(res, 'index.html');
-    if (req.method === 'GET' && ['/app.js', '/help.js'].includes(p)) return serveFile(res, p.slice(1));
+    if (req.method === 'GET' && ['/app.js', '/help.js', '/share-card.js', '/brand/neptunex-mark.svg', '/brand/neptunex-wordmark.png'].includes(p)) return serveFile(res, p.slice(1));
     if (req.method === 'POST' && p === '/api/logout') return send(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0` });
     if (req.method === 'GET' && p === '/api/state') return send(res, 200, snapshot());
     if (req.method === 'GET' && p === '/api/closes') {

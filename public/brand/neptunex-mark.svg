@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 88 88">
+  <!-- NeptuneX: a planet with ONE thin ring, always tilted (Saturn-like, minimal). A tapered blade runs counter-diagonal through the ring's front = the X: cut into the planet above the ring, a white pointed tail below it. White on transparent; used as a mask. Planet r=25 and a tight viewBox so the mark reads at small sizes (sidebar, toolbar). -->
+  <defs>
+    <clipPath id="outside"><path clip-rule="evenodd" d="M-10-10h120v120h-120z M50 25a25 25 0 1 0 0.001 0z"/></clipPath>
+    <!-- half-planes split by the ring's front arc (ring frame: rotate -32 about the centre) -->
+    <clipPath id="above"><path transform="translate(50 50) rotate(-32)" d="M-80-80H80V0A46 16 0 0 1 -46 0H-80Z"/></clipPath>
+    <clipPath id="below"><path transform="translate(50 50) rotate(-32)" d="M-80 80H80V0H46A46 16 0 0 1 -46 0H-80Z"/></clipPath>
+    <path id="blade" transform="translate(50 50) scale(1.316) translate(-50 -50)" d="M47.63 53.77Q50.47 68.50 64.06 80.06Q59.63 62.78 47.63 53.77Z"/>
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+      <rect width="100" height="100" fill="#fff"/>
+      <path transform="translate(50 50) rotate(-32)" d="M-46 0A46 16 0 0 0 46 0" fill="none" stroke="#000" stroke-width="10"/>
+      <g clip-path="url(#above)"><use href="#blade" fill="#000"/></g>
+    </mask>
+  </defs>
+  <ellipse rx="46" ry="16" transform="translate(50 50) rotate(-32)" fill="none" stroke="#fff" stroke-width="3.6" clip-path="url(#outside)"/>
+  <circle cx="50" cy="50" r="25" fill="#fff" mask="url(#gap)"/>
+  <path transform="translate(50 50) rotate(-32)" d="M-46 0A46 16 0 0 0 46 0" fill="none" stroke="#fff" stroke-width="3.6"/>
+  <g clip-path="url(#below)"><use href="#blade" fill="#fff"/></g>
+</svg>
