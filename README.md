@@ -28,12 +28,12 @@
 
 ## Qué hace
 
-- **Piloto automático.** La estrategia decide cada entrada y cada salida. Tú eliges solo cinco cosas: el **% de la cuenta** por operación, el **apalancamiento**, el **stop loss**, el **take profit** y el **break-even**. Cada una puede seguir a la estrategia o usar tu propio %.
+- **Piloto automático.** La estrategia decide cada entrada y cada salida. Tú eliges el **% de la cuenta** por operación, cuántas **operaciones a la vez** (1–20, 5 por defecto), el **apalancamiento**, el **stop loss**, el **take profit** y el **break-even**. Cada una puede seguir a la estrategia o usar tu propio %.
 - **Varias estrategias.** NeptuneX Trail (TPs parciales y trailing hasta que la estrategia cierra), la Estrategia 3K y las nuevas: si llega una señal con un nombre de estrategia que no conoce, la registra y la sigue con tus ajustes.
 - **Solo acepta señales firmadas.** Cada aviso se comprueba con una clave HMAC-SHA256 que Neptune Client crea solo.
 - **Una operación por señal, nunca repetida.** Entrada limit al precio de la estrategia (con un 0,1 % de margen como máximo), con su stop y su objetivo en Bitunix. Se cancela si no se llena en 15 minutos o si la estrategia cierra antes.
 - **Sigue cada paso de la estrategia:** TPs parciales, break-even (tu stop pasa a tu entrada más comisiones) y cierre.
-- **Límites fijos de seguridad:** 5 operaciones a la vez, una por par, pérdida máxima del día del 10 % de la cuenta y señales caducadas a los 180 s.
+- **Límites fijos de seguridad:** una operación por par, pérdida máxima del día del 10 % de la cuenta y señales caducadas a los 180 s.
 - **Panel web estilo NeptuneX Unified Trading:** saldo y P&L, rendimiento y curva, operaciones abiertas, actividad en vivo, resultado por estrategia e historial.
 - **Operaciones manuales:** un ticket con el par, Long/Short y todos los valores calculados con precios reales (entrada, cantidad, margen, stop, objetivo, break-even, pérdida al stop, ganancia al objetivo y ratio) antes de confirmar.
 - **Opera desde el chat:** escribe «abre SOL long», «short ETH» o «cierra BTC»; el chat enseña los números reales y solo envía la orden cuando pulsas Confirmar.

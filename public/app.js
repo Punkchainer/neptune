@@ -801,6 +801,7 @@ function setPiloto() {
     <div class="set-sec">Tamaño y riesgo</div>
     ${group(
       srow('% de la cuenta', 'Margen de cada operación sobre tu saldo disponible.', numin('accountPct', s.accountPct, '%')),
+      srow('Operaciones a la vez', `Abiertas o pendientes, de 1 a ${L.maxOpenCap}. Una sola por par.`, numin('maxOpen', s.maxOpen ?? L.maxOpen, '')),
       srow('Apalancamiento', s.leverage.auto ? 'Cada señal trae el suyo.' : 'El mismo para todas las operaciones.', seg('leverage.auto', s.leverage.auto, [[true, 'Estrategia'], [false, 'Fijo']])),
       s.leverage.auto ? '' : srow('Apalancamiento fijo', 'Para todas las operaciones.', numin('leverage.value', s.leverage.value, 'x')),
       s.mode === 'paper' ? srow('Saldo de la simulación', 'Con qué saldo opera el modo simulación.', numin('paperBalance', s.paperBalance, 'USDT')) : '',
@@ -819,7 +820,6 @@ function setPiloto() {
     <p class="hint">Las estrategias son las que Price Action envía. Si llega una nueva, se reconoce por su nombre y se sigue con estos mismos ajustes.</p>
     <div class="set-sec">Seguridad fija</div>
     ${group(
-      srow('Operaciones a la vez', 'Y una sola por par.', val(L.maxOpen)),
       srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)),
       srow('Deslizamiento máximo', 'Sobre el precio de entrada de la estrategia.', val(`${L.slipPct}%`)),
       srow('Entrada sin llenar', 'Se cancela pasado este tiempo.', val(`${L.entryExpiryMin} min`)),

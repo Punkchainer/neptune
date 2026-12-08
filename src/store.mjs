@@ -13,8 +13,9 @@ export const DEFAULT_SETTINGS = {
   // 'paper' = simulated with live Bitunix prices; 'real' = orders on your Bitunix account.
   mode: 'paper',
   paperBalance: 1000,
-  // Autopilot: the strategies drive every trade. The user only chooses these five.
+  // Autopilot: the strategies drive every trade. The user only chooses these.
   accountPct: 5, // margin per trade, % of the balance
+  maxOpen: 5, // trades open or pending at once (1–20), one per pair
   leverage: { auto: true, value: 10 }, // auto = the strategy's leverage
   sl: { auto: true, pct: 2 }, // auto = the strategy's stop; else % of the price from the entry
   tp: { auto: true, pct: 4 }, // auto = the strategy's take-profits and exits; else one target at % of the price

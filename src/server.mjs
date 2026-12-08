@@ -181,6 +181,7 @@ function cleanSettings(b) {
     enabled: b.enabled ?? s.enabled,
     paperBalance: num(b.paperBalance, 10, 1e9, s.paperBalance),
     accountPct: num(b.accountPct, 0.5, 100, s.accountPct),
+    maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
     sl: pct(b.sl, s.sl, 0.1, 50),
     tp: pct(b.tp, s.tp, 0.1, 500),

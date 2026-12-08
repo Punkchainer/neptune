@@ -14,7 +14,7 @@
   add('Primeros pasos', 'que-es', 'Qué es Neptune Client',
     'Ejecuta en tu propio servidor las señales de Price Action. No opera por su cuenta.',
     `<p>Neptune Client recibe por un webhook firmado las señales de las estrategias (<b>NeptuneX Trail</b>, la <b>Estrategia 3K</b> y cualquier estrategia nueva que llegue con su nombre) y las ejecuta en <b>Bitunix</b>: la entrada, los take profits parciales, el break-even y el cierre.</p>
-    <p><b>Neptune no decide nada</b>: solo abre lo que manda Price Action (o lo que abras tú a mano). La estrategia decide. Tú eliges solo cinco cosas: el <b>% de la cuenta</b> por operación, el <b>apalancamiento</b>, el <b>stop loss</b>, el <b>take profit</b> y el <b>break-even</b>. Cada una puede seguir a la estrategia o usar tu propio %.</p>
+    <p><b>Neptune no decide nada</b>: solo abre lo que manda Price Action (o lo que abras tú a mano). La estrategia decide. Tú eliges el <b>% de la cuenta</b> por operación, cuántas <b>operaciones a la vez</b>, el <b>apalancamiento</b>, el <b>stop loss</b>, el <b>take profit</b> y el <b>break-even</b>. Cada una puede seguir a la estrategia o usar tu propio %.</p>
     <div class="h-grid3">
       <div class="h-card"><b>Tu VPS, tus claves</b><p>Las claves de Bitunix nunca salen de tu servidor.</p></div>
       <div class="h-card"><b>Simulación primero</b><p>Arranca en papel con precios reales y sin dinero.</p></div>
@@ -65,10 +65,11 @@
     ])}
     <p>En <b>Piloto automático</b> ves las estrategias detectadas, cuántas señales envió cada una y cuándo llegó la última. En <b>Trading</b>, el resultado de cada una.</p>`);
 
-  add('Piloto automático', 'ajustes', 'Tus cinco ajustes',
+  add('Piloto automático', 'ajustes', 'Tus ajustes',
     'Lo único que cambias. Valen para las operaciones nuevas.',
     table(['Ajuste', 'Estrategia', 'Tu %'], [
       ['% de la cuenta', '—', 'Margen de cada operación = este % de tu saldo disponible (5 % por defecto).'],
+      ['Operaciones a la vez', '—', 'Cuántas puede haber abiertas o pendientes, de 1 a 20 (5 por defecto). Siempre una sola por par.'],
       ['Apalancamiento', 'El que trae cada señal.', 'Uno fijo para todas.'],
       ['Stop loss', 'El stop exacto de la señal.', 'A este % del precio desde la entrada.'],
       ['Take profit', 'Los TPs parciales y la salida de la estrategia.', 'Un solo objetivo a este % del precio.'],
@@ -78,7 +79,7 @@
   add('Piloto automático', 'seguridad-fija', 'Límites de seguridad',
     'Fijos para todos: no se pueden desactivar.',
     table(['Límite', 'Valor'], [
-      ['Operaciones a la vez', '5, y una sola por par'],
+      ['Una operación por par', 'nunca dos a la vez en el mismo par'],
       ['Pérdida máxima del día', '10 % de la cuenta: no abre nada más hasta mañana (UTC)'],
       ['Deslizamiento máximo en la entrada', '0,1 % sobre el precio de la estrategia'],
       ['Entrada sin llenar', 'se cancela a los 15 minutos'],
@@ -199,7 +200,7 @@ docker compose exec neptune node src/password.mjs reset && docker compose restar
     'Términos que verás en Neptune Client.',
     table(['Término', 'Significado'], [
       ['Señal', 'Un aviso de una estrategia: entrada, TP, break-even o cierre.'],
-      ['Piloto automático', 'La estrategia decide entradas y salidas; tú solo el tamaño y tus cinco ajustes.'],
+      ['Piloto automático', 'La estrategia decide entradas y salidas; tú solo el tamaño y tus ajustes.'],
       ['Trailing', 'Stop que sigue al precio para dejar correr la ganancia.'],
       ['Break-even', 'Stop en el precio de entrada: si vuelve, sales sin perder (salvo comisiones).'],
       ['Limit', 'Orden que solo se ejecuta a tu precio o mejor.'],

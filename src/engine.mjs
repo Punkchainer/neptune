@@ -22,13 +22,17 @@ export const changed = () => listeners.forEach((fn) => fn());
 
 // Fixed safety (not settings): the autopilot keeps them for everybody.
 export const LIMITS = {
-  maxOpen: 5, // trades open or pending at once
+  maxOpen: 5, // default trades open or pending at once (the user's setting, 1–maxOpenCap)
+  maxOpenCap: 20,
   maxAgeSec: 180, // older signals are ignored
   entryExpiryMin: 15, // an entry limit not filled by then is cancelled
   slipPct: 0.1, // the entry may fill up to this % worse than the strategy's price
   beOffsetPct: 0.05, // break-even = entry + this % (fees)
   maxDailyLossPct: 10, // % of the balance lost today that pauses new entries
 };
+
+/** Trades open or pending at once: the user's setting (Ajustes › Tamaño y riesgo). */
+export const maxOpen = () => Math.min(LIMITS.maxOpenCap, Math.max(1, Math.round(Number(db.settings.maxOpen) || LIMITS.maxOpen)));
 
 const STRATEGY_NAMES = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', phases: 'Pivot & Phases', manual: 'Manual' };
 export const strategyName = (k) => STRATEGY_NAMES[k] || String(k || 'Desconocida').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -133,7 +137,7 @@ async function refuse(d, s) {
   if (db.trades.some((t) => t.setupId === d.setupId)) return 'ya recibida (no se repite)';
   if (!s.enabled && !d.manual) return 'el piloto automático está en pausa';
   const act = live();
-  if (act.length + inflight.size / 2 >= LIMITS.maxOpen) return `ya hay ${act.length} operaciones activas (máximo ${LIMITS.maxOpen})`;
+  if (act.length + inflight.size / 2 >= maxOpen()) return `ya hay ${act.length} operaciones activas (máximo ${maxOpen()})`;
   if (act.some((t) => t.symbol === d.pair)) return `ya hay una operación activa en ${d.pair}`;
   const age = (Date.now() - Date.parse(d.openedAt)) / 1000;
   if (Number.isFinite(age) && age > LIMITS.maxAgeSec) return `la señal llegó tarde (${Math.round(age)} s)`;
@@ -420,7 +424,7 @@ export async function planManual(symbol, side) {
   if (!/^[A-Z0-9]{2,20}$/.test(sym)) throw new Error('Par no válido');
   if (side !== 'LONG' && side !== 'SHORT') throw new Error('Falta el lado: long o short');
   if (live().some((t) => t.symbol === sym)) throw new Error(`ya hay una operación activa en ${sym}`);
-  if (live().length >= LIMITS.maxOpen) throw new Error(`ya hay ${live().length} operaciones activas (máximo ${LIMITS.maxOpen})`);
+  if (live().length >= maxOpen()) throw new Error(`ya hay ${live().length} operaciones activas (máximo ${maxOpen()})`);
   if (s.mode === 'real' && (!db.secrets.apiKey || !db.secrets.apiSecret)) throw new Error('faltan tus claves de Bitunix');
   if (s.mode === 'real' && !referralOk()) throw new Error('tu cuenta de Bitunix no está verificada como referida de PunkChainer');
   let pair, price;

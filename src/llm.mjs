@@ -3,7 +3,7 @@
 // about THIS client only: its settings, its trades and its log go in the system prompt. It is
 // read-only: it never opens, closes or changes anything.
 import { db } from './store.mjs';
-import { LIMITS, stats, strategyName } from './engine.mjs';
+import { LIMITS, maxOpen, stats, strategyName } from './engine.mjs';
 
 const configured = () => Boolean(db.settings.llm?.baseUrl && db.settings.llm?.model);
 
@@ -22,12 +22,13 @@ function context() {
     seguir_senales_price_action: s.enabled ? 'activo' : 'en pausa',
     ajustes: {
       cuenta_por_operacion: `${s.accountPct} %`,
+      operaciones_a_la_vez: maxOpen(),
       apalancamiento: s.leverage.auto ? 'el de la estrategia' : `${s.leverage.value}x`,
       stop: s.sl.auto ? 'el de la estrategia' : `${s.sl.pct} % del precio`,
       take_profit: s.tp.auto ? 'los de la estrategia' : `${s.tp.pct} % del precio`,
       break_even: s.be.mode === 'strategy' ? 'el de la estrategia' : s.be.mode === 'off' ? 'desactivado' : `al avanzar ${s.be.pct} %`,
     },
-    limites_fijos: LIMITS,
+    limites_fijos: { ...LIMITS, maxOpen: undefined, maxOpenCap: undefined, una_por_par: true },
     estrategias: Object.entries(db.strategies).map(([k, v]) => ({ clave: k, nombre: v.name, señales: v.signals })),
     estadisticas: { cerradas: st.trades, acierto: `${Math.round(st.winRate * 100)} %`, resultado_usdt: +st.pnl.toFixed(2), hoy_usdt: +st.todayPnl.toFixed(2) },
     activas: act.map(trade),
