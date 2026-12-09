@@ -34,7 +34,10 @@ export const LIMITS = {
 /** Trades open or pending at once: the user's setting (Ajustes › Tamaño y riesgo). */
 export const maxOpen = () => Math.min(LIMITS.maxOpenCap, Math.max(1, Math.round(Number(db.settings.maxOpen) || LIMITS.maxOpen)));
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', phases: 'Pivot & Phases', manual: 'Manual' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual' };
+/** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
+export const PREMIUM = new Set(['phases', 'smartmoney']);
+export const isPremium = (k) => PREMIUM.has(String(k || ''));
 export const strategyName = (k) => STRATEGY_NAMES[k] || String(k || 'Desconocida').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 /** The strategy a signal belongs to: its own `strategy` field, else what its format says. */
 export function strategyOf(d) {
@@ -46,6 +49,13 @@ export function strategyOf(d) {
 }
 
 const creds = () => ({ apiKey: db.secrets.apiKey, apiSecret: db.secrets.apiSecret });
+/** Smart Money has its own Bitunix account when both of its keys are saved. */
+export const smartOwn = () => Boolean(db.secrets.smApiKey && db.secrets.smApiSecret);
+const smartCreds = () => ({ apiKey: db.secrets.smApiKey, apiSecret: db.secrets.smApiSecret });
+/** The account a strategy trades on: 'smart' (Smart Money with its own keys) or 'main'. */
+const accountFor = (strategy) => (isPremium(strategy) && smartOwn() ? 'smart' : 'main');
+/** The keys of the account a trade lives on (trades from before accounts existed are on the main one). */
+const credsOf = (t) => (t?.account === 'smart' ? smartCreds() : creds());
 const floor = (n, d) => Math.floor(n * 10 ** d + 1e-9) / 10 ** d;
 const fmt = (n, d = 2) => Number(n).toFixed(d);
 const dayStart = () => new Date(new Date().toISOString().slice(0, 10)).getTime();
@@ -119,7 +129,10 @@ const live = () => db.trades.filter((t) => t.status === 'open' || t.status === '
 /** Finds the trade a follow-up signal is about: by its setupId, else by pair and side (one trade per pair). */
 function findTrade(d, statuses = ['open', 'pending']) {
   const pair = String(d.pair || d.symbol || '').toUpperCase();
-  const live = db.trades.filter((x) => statuses.includes(x.status));
+  let live = db.trades.filter((x) => statuses.includes(x.status));
+  // a follow-up that names its strategy only touches that strategy's trades (Smart Money may share a pair on its account)
+  const k = d.strategy ? strategyOf(d) : null;
+  if (k && live.some((x) => x.strategy === k)) live = live.filter((x) => x.strategy === k);
   const bySetup = d.setupId ? live.find((x) => x.setupId === d.setupId) : null;
   // a close whose setupId does not match any trade (the strategy lost the opening's id, e.g. after a restart):
   // by pair and side, as tp and be (one active trade per pair, so it is unambiguous)
@@ -137,24 +150,30 @@ function noteStrategy(key) {
 /** Margin of one trade: a fixed USDT amount (never more than the balance) or a % of the balance. */
 const marginOf = (s, balance) => (s.size?.mode === 'usdt' ? Math.min(Number(s.size.usdt) || 0, balance) : balance * (s.accountPct / 100));
 
-const balanceNow = (s) => (s.mode === 'real' ? bitunix.available(creds()).catch(() => 0) : Promise.resolve(s.paperBalance));
+const balanceNow = (s, account = 'main') =>
+  s.mode === 'real' ? bitunix.available(account === 'smart' ? smartCreds() : creds()).catch(() => 0) : Promise.resolve(s.paperBalance);
 
 /** Why a new signal is not taken, or null. */
 async function refuse(d, s) {
   if (db.trades.some((t) => t.setupId === d.setupId)) return 'ya recibida (no se repite)';
   if (!s.enabled && !d.manual) return 'el piloto automático está en pausa';
-  const act = live();
+  const premium = isPremium(d.strategy);
+  if (premium && !d.manual && s.smart?.enabled === false) return 'Smart Money está desactivada en tus ajustes';
+  const account = accountFor(d.strategy);
+  // Smart Money is outside the limit of trades at once (as on NeptuneX): only the others count
+  const act = live().filter((t) => !isPremium(t.strategy));
   // the others being opened right now count too (this signal's own reservation does not): checked before any
   // await, so a burst of signals can never get past the limit together
   const opening = [...reserving].filter((id) => id !== d.setupId && !act.some((t) => t.setupId === id)).length;
-  if (act.length + opening >= maxOpen()) return `ya hay ${act.length + opening} operaciones activas o abriéndose (máximo ${maxOpen()})`;
-  if (act.some((t) => t.symbol === d.pair)) return `ya hay una operación activa en ${d.pair}`;
+  if (!premium && act.length + opening >= maxOpen()) return `ya hay ${act.length + opening} operaciones activas o abriéndose (máximo ${maxOpen()})`;
+  // one trade per pair and account (Bitunix one-way): Smart Money on its own account may share a pair with the others
+  if (live().some((t) => t.symbol === d.pair && (t.account || 'main') === account)) return `ya hay una operación activa en ${d.pair}`;
   const age = (Date.now() - Date.parse(d.openedAt)) / 1000;
   if (Number.isFinite(age) && age > LIMITS.maxAgeSec) return `la señal llegó tarde (${Math.round(age)} s)`;
   if (!(d.entry > 0)) return 'señal incompleta';
   if (s.mode === 'real' && (!db.secrets.apiKey || !db.secrets.apiSecret)) return 'faltan tus claves de Bitunix';
   if (s.mode === 'real' && !referralOk()) return 'tu cuenta de Bitunix no está verificada como referida de PunkChainer';
-  const balance = await balanceNow(s);
+  const balance = await balanceNow(s, account);
   if (balance > 0 && -stats().todayPnl >= balance * (LIMITS.maxDailyLossPct / 100)) return `pérdida del día por encima del ${LIMITS.maxDailyLossPct} % de la cuenta`;
   return null;
 }
@@ -246,8 +265,10 @@ async function openTrade(d, s) {
   if (long ? price <= sl || (tp && price >= tp) : price >= sl || (tp && price <= tp)) return log('skip', `${d.pair}: el precio ya está fuera de la operación.`);
 
   const lev = Math.max(1, Math.min(Math.round(s.leverage.auto ? Number(d.leverage) || s.leverage.value : s.leverage.value), pair.maxLeverage));
-  const balance = await balanceNow(s);
-  const margin = marginOf(s, balance);
+  const account = accountFor(d.strategy);
+  const balance = await balanceNow(s, account);
+  // Smart Money: its own % of the account it trades on; the others: the user's size (% or fixed USDT)
+  const margin = isPremium(d.strategy) && !d.manual ? balance * (Number(s.smart?.pct ?? 10) / 100) : marginOf(s, balance);
   const qty = floor((margin * lev) / entry, pair.qtyDecimals);
   if (!(qty > 0) || qty < pair.minQty) return log('skip', `${d.pair}: el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}). Sube el tamaño por operación.`);
 
@@ -265,6 +286,7 @@ async function openTrade(d, s) {
     id: crypto.randomUUID(),
     setupId: d.setupId,
     strategy: d.strategy,
+    account,
     symbol: d.pair,
     coin: d.coin,
     side: d.side,
@@ -304,8 +326,8 @@ async function openTrade(d, s) {
   saveTrades();
   if (s.mode === 'real') {
     try {
-      await bitunix.prepare(creds(), d.pair, lev, 'ISOLATION');
-      t.entryOrderId = await bitunix.openLimit(creds(), { symbol: d.pair, side: d.side, qty, price: entry, sl: t.sl, tp: t.tp, clientId: cid(d.setupId, 'entry') });
+      await bitunix.prepare(credsOf(t), d.pair, lev, 'ISOLATION');
+      t.entryOrderId = await bitunix.openLimit(credsOf(t), { symbol: d.pair, side: d.side, qty, price: entry, sl: t.sl, tp: t.tp, clientId: cid(d.setupId, 'entry') });
     } catch (e) {
       t.status = 'cancelled';
       t.exitReason = `Bitunix no aceptó la orden: ${e.message}`;
@@ -315,7 +337,7 @@ async function openTrade(d, s) {
   }
   saveTrades();
   const tpText = parts.map((x) => `TP${x.n} ${x.price} (${Math.round(x.pct)} %)`).join(' · ');
-  log('open', `${s.mode === 'real' ? 'REAL' : 'Simulación'} · ${strategyName(d.strategy)} · ${d.side} ${d.pair} a ${entry} · stop ${t.sl}${tpText ? ` · ${tpText}` : ''}${t.tp ? ` · objetivo ${t.tp}` : ' · el resto lo cierra la estrategia'} · ${qty} (${lev}x).`, { tradeId: t.id });
+  log('open', `${s.mode === 'real' ? 'REAL' : 'Simulación'} · ${strategyName(d.strategy)}${account === 'smart' ? ' (cuenta Smart Money)' : ''} · ${d.side} ${d.pair} a ${entry} · stop ${t.sl}${tpText ? ` · ${tpText}` : ''}${t.tp ? ` · objetivo ${t.tp}` : ' · el resto lo cierra la estrategia'} · ${qty} (${lev}x).`, { tradeId: t.id });
 }
 
 /** The entry filled: from now on the TPs are live (real: reduce-only limit orders). */
@@ -329,7 +351,7 @@ async function filled(t, entryPrice, positionId) {
     for (const x of t.tps) {
       if (x.orderId) continue;
       try {
-        x.orderId = await bitunix.tpLimit(creds(), { symbol: t.symbol, side: t.side, qty: x.qty, price: x.price, positionId: t.positionId, clientId: cid(t.setupId, `tp${x.n}`) });
+        x.orderId = await bitunix.tpLimit(credsOf(t), { symbol: t.symbol, side: t.side, qty: x.qty, price: x.price, positionId: t.positionId, clientId: cid(t.setupId, `tp${x.n}`) });
       } catch (e) {
         log('warn', `${t.symbol}: no pude poner el TP${x.n} (${e.message}); lo cerraré a mercado al tocarlo.`, { tradeId: t.id });
       }
@@ -340,7 +362,7 @@ async function filled(t, entryPrice, positionId) {
 }
 
 async function cancelPending(t, why) {
-  if (t.mode === 'real') await bitunix.cancel(creds(), t.symbol, [t.entryOrderId]);
+  if (t.mode === 'real') await bitunix.cancel(credsOf(t), t.symbol, [t.entryOrderId]);
   t.status = 'cancelled';
   t.closedAt = Date.now();
   t.exitReason = why;
@@ -350,8 +372,8 @@ async function cancelPending(t, why) {
 
 async function closeRest(t, price, why) {
   if (t.mode === 'real') {
-    await bitunix.cancel(creds(), t.symbol, t.tps.filter((x) => !x.done).map((x) => x.orderId));
-    if (t.positionId) await bitunix.closeAll(creds(), t.positionId);
+    await bitunix.cancel(credsOf(t), t.symbol, t.tps.filter((x) => !x.done).map((x) => x.orderId));
+    if (t.positionId) await bitunix.closeAll(credsOf(t), t.positionId);
   }
   book(t, price, t.qtyOpen, why);
   saveTrades();
@@ -382,8 +404,8 @@ export async function onSignalTp(d) {
     if (x && !x.done) {
       const price = await priceOf(t);
       if (t.mode === 'real') {
-        await bitunix.cancel(creds(), t.symbol, [x.orderId]);
-        await bitunix.closePart(creds(), { symbol: t.symbol, side: t.side, qty: x.qty, positionId: t.positionId });
+        await bitunix.cancel(credsOf(t), t.symbol, [x.orderId]);
+        await bitunix.closePart(credsOf(t), { symbol: t.symbol, side: t.side, qty: x.qty, positionId: t.positionId });
       }
       x.done = true;
       book(t, price, x.qty, `TP${n}`);
@@ -411,7 +433,7 @@ async function toBreakeven(t, why) {
   t.stop = stop;
   t.beDone = true;
   if (t.mode === 'real') {
-    await bitunix.setStop(creds(), { symbol: t.symbol, positionId: t.positionId, sl: t.stop, tp: t.tp }).catch((e) =>
+    await bitunix.setStop(credsOf(t), { symbol: t.symbol, positionId: t.positionId, sl: t.stop, tp: t.tp }).catch((e) =>
       log('warn', `${t.symbol}: Bitunix no movió el stop (${e.message}); el cliente cerrará si el precio vuelve a ${t.stop}.`),
     );
   }
@@ -512,7 +534,7 @@ export async function manage() {
         // Real: the position appears once the limit order fills.
         if ((t.checkedAt ?? 0) > Date.now() - 4000) continue;
         t.checkedAt = Date.now();
-        const pos = (await bitunix.positions(creds(), t.symbol)).find((x) => x.side === t.side && x.qty > 0);
+        const pos = (await bitunix.positions(credsOf(t), t.symbol)).find((x) => x.side === t.side && x.qty > 0);
         if (pos) await filled(t, pos.entry || t.entry, pos.positionId);
         else if (Date.now() > t.expiresAt) await cancelPending(t, 'no se llenó a tiempo');
         continue;
@@ -528,23 +550,23 @@ export async function manage() {
       if (t.mode === 'real') {
         if ((t.checkedAt ?? 0) > Date.now() - 4000) continue;
         t.checkedAt = Date.now();
-        const pos = (await bitunix.positions(creds(), t.symbol)).find((x) => x.positionId === t.positionId);
+        const pos = (await bitunix.positions(credsOf(t), t.symbol)).find((x) => x.positionId === t.positionId);
         if (!pos) {
           // The exchange closed it (its stop or target).
           const atTp = t.tp != null && Math.abs(p - t.tp) < Math.abs(p - t.stop);
-          await bitunix.cancel(creds(), t.symbol, t.tps.filter((x) => !x.done).map((x) => x.orderId));
+          await bitunix.cancel(credsOf(t), t.symbol, t.tps.filter((x) => !x.done).map((x) => x.orderId));
           book(t, atTp ? t.tp : t.stop, t.qtyOpen, atTp ? 'objetivo (Bitunix)' : t.beDone ? 'break-even (Bitunix)' : 'stop (Bitunix)');
           log('close', `${t.symbol} ${t.side} cerrada en Bitunix · ${t.realized >= 0 ? '+' : ''}${fmt(t.realized)} USDT aprox.`, { tradeId: t.id });
           continue;
         }
         // TP limits that filled: the position shrank by their size.
-        const openOrders = await bitunix.pendingOrderIds(creds(), t.symbol).catch(() => null);
+        const openOrders = await bitunix.pendingOrderIds(credsOf(t), t.symbol).catch(() => null);
         for (const x of t.tps) {
           if (x.done) continue;
           const gone = x.orderId && openOrders && !openOrders.has(x.orderId);
           const noOrderHit = !x.orderId && reached(x.price);
           if (!gone && !noOrderHit) break;
-          if (noOrderHit) await bitunix.closePart(creds(), { symbol: t.symbol, side: t.side, qty: x.qty, positionId: t.positionId });
+          if (noOrderHit) await bitunix.closePart(credsOf(t), { symbol: t.symbol, side: t.side, qty: x.qty, positionId: t.positionId });
           x.done = true;
           book(t, x.price, x.qty, `TP${x.n ?? ''}`);
           log('tp', `${t.symbol}: TP${x.n ?? ''} a ${x.price}, cobrado el ${Math.round(x.pct)} %.`, { tradeId: t.id });

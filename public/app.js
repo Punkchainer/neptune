@@ -823,6 +823,12 @@ function setPiloto() {
       s.leverage.auto ? '' : srow('Apalancamiento fijo', 'Para todas las operaciones.', numin('leverage.value', s.leverage.value, 'x')),
       s.mode === 'paper' ? srow('Saldo de la simulación', 'Con qué saldo opera el modo simulación.', numin('paperBalance', s.paperBalance, 'USDT')) : '',
     )}
+    <div class="set-sec">Smart Money · premium</div>
+    ${group(
+      srow('Seguir Smart Money', s.smart?.enabled === false ? 'No se abren sus señales.' : 'Ruptura de áreas SMC en 4h, solo BTC, ETH, BCH y SOL. No cuenta en el límite de operaciones a la vez.', sw(s.smart?.enabled !== false, 'smart.enabled')),
+      s.smart?.enabled === false ? '' : srow('% de la cuenta', `Margen de cada operación de Smart Money sobre el saldo de ${S.secrets.smApiKey ? 'su propia cuenta' : 'tu cuenta'}. Con 10 % a 10x la posición es tu saldo entero.`, numin('smart.pct', s.smart?.pct ?? 10, '%')),
+      s.smart?.enabled === false ? '' : srow('Cuenta', S.secrets.smApiKey ? 'Su propia cuenta de Bitunix: las señales van allí solas.' : 'La principal. Puedes darle su propia cuenta en Ajustes › Bitunix.', `<span class="tag ${S.secrets.smApiKey ? 'ok' : ''}">${S.secrets.smApiKey ? 'propia' : 'principal'}</span>`),
+    )}
     <div class="set-sec">Salidas</div>
     ${group(
       srow('Stop loss', s.sl.auto ? 'El stop exacto de cada señal.' : 'A un % fijo del precio de entrada.', seg('sl.auto', s.sl.auto, [[true, 'Estrategia'], [false, '%']])),
@@ -865,6 +871,12 @@ function setConexion() {
       srow('Conexión', 'Comprueba las claves contra Bitunix.', '<div class="inl"><button class="sbtn" id="testKeys">Probar</button><button class="sbtn pri" id="saveKeys">Guardar claves</button></div>'),
     )}
     <p class="hint">Cuenta en modo one-way. Si puedes, limita la key a la IP de tu VPS.</p>
+    <div class="set-sec">Cuenta de Smart Money (opcional)</div>
+    ${group(
+      srow('API key', S.secrets.smApiKey ? `Guardada: ${esc(S.secrets.smApiKey)}. Smart Money opera en esta cuenta.` : 'Vacía: Smart Money opera en tu cuenta principal. Usa una subcuenta de Bitunix para separarla.', txt('smApiKey', '', S.secrets.smApiKey ? 'Escribe para cambiarla' : 'API key')),
+      srow('Secret', S.secrets.smApiSecret ? 'Guardado.' : 'Solo se guarda en tu servidor.', txt('smApiSecret', '', S.secrets.smApiSecret ? '••••••••' : 'Secret', 'password')),
+      srow('Conexión', 'Las señales de Smart Money se enrutan solas a esta cuenta.', `<div class="inl">${S.secrets.smApiKey ? '<button class="sbtn" id="testSmKeys">Probar</button><button class="sbtn" id="clearSmKeys">Usar la principal</button>' : ''}<button class="sbtn pri" id="saveSmKeys">Guardar claves</button></div>`),
+    )}
     <div class="set-sec">Modo</div>
     ${group(srow(real ? 'Modo real' : 'Simulación', real ? 'Las nuevas operaciones se abren en tu cuenta de Bitunix.' : 'En papel con precios reales de Bitunix. Sin dinero.', `<button class="sbtn ${real ? '' : 'warn'}" id="modeBtn">${real ? 'Volver a simulación' : 'Pasar a real'}</button>`))}`;
 }
@@ -1121,6 +1133,9 @@ document.addEventListener('click', async (e) => {
       S = await api('POST', '/api/secrets/rotate'); toast('Código nuevo listo'); return renderSettings();
     }
     if (el.id === 'saveKeys') { S = await api('PUT', '/api/secrets', { apiKey: $('#apiKey').value, apiSecret: $('#apiSecret').value }); toast('Claves guardadas'); return renderSettings(); }
+    if (el.id === 'saveSmKeys') { S = await api('PUT', '/api/secrets', { smApiKey: $('#smApiKey').value, smApiSecret: $('#smApiSecret').value }); toast('Cuenta de Smart Money guardada'); return renderSettings(); }
+    if (el.id === 'clearSmKeys') { S = await api('PUT', '/api/secrets', { smClear: true }); toast('Smart Money vuelve a la cuenta principal'); return renderSettings(); }
+    if (el.id === 'testSmKeys') { const r = await api('POST', '/api/exchange/test?account=smart'); return toast(r.ok ? `Cuenta Smart Money · disponible ${Number(r.available).toFixed(2)} USDT` : r.error, !r.ok); }
     if (el.id === 'testKeys') { const r = await api('POST', '/api/exchange/test'); return toast(r.ok ? `Conectado · disponible ${Number(r.available).toFixed(2)} USDT` : r.error, !r.ok); }
     if (el.id === 'refCheck') { toast('Verificando…'); S = await api('POST', '/api/referral/check'); toast(S.referral.ok ? 'Cuenta verificada' : S.referral.message || 'Sin verificar', !S.referral.ok); return renderSettings(); }
     if (el.id === 'tgTest') { toast('Enviando…'); const r = await api('POST', '/api/telegram/test'); return toast(r.ok ? 'Mensaje enviado: mira tu Telegram' : r.error, !r.ok); }

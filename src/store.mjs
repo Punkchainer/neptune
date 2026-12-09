@@ -15,6 +15,9 @@ export const DEFAULT_SETTINGS = {
   paperBalance: 1000,
   // Autopilot: the strategies drive every trade. The user only chooses these.
   accountPct: 5, // margin per trade, % of the balance
+  // Smart Money (NeptuneX's 4h SMC strategy, BTC/ETH/BCH/SOL): premium, outside maxOpen, its own % of the account it
+  // trades on; with its own Bitunix keys (secrets.smApiKey / smApiSecret) it goes to that account by itself
+  smart: { enabled: true, pct: 10 },
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 8, // trades open or pending at once (1–20), one per pair
   maxOpenV: 2, // 2 = the default became 8 (5 before): see migrate()

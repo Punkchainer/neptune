@@ -102,6 +102,8 @@ function snapshot() {
       hookSecret: db.secrets.paSecret || '', // only logged-in sessions get the snapshot: it builds the connection code
       apiKey: mask(db.secrets.apiKey),
       apiSecret: Boolean(db.secrets.apiSecret),
+      smApiKey: mask(db.secrets.smApiKey),
+      smApiSecret: Boolean(db.secrets.smApiSecret),
     },
     llm: llmPublic(),
     telegram: telegramPublic(),
@@ -181,6 +183,7 @@ function cleanSettings(b) {
     enabled: b.enabled ?? s.enabled,
     paperBalance: num(b.paperBalance, 10, 1e9, s.paperBalance),
     accountPct: num(b.accountPct, 0.5, 100, s.accountPct),
+    smart: { enabled: b.smart?.enabled ?? s.smart.enabled, pct: num(b.smart?.pct, 0.5, 100, s.smart.pct) },
     size: { mode: b.size?.mode === 'usdt' ? 'usdt' : b.size?.mode === 'pct' ? 'pct' : s.size.mode, usdt: num(b.size?.usdt, 1, 1e7, s.size.usdt) },
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
@@ -268,6 +271,11 @@ const server = http.createServer(async (req, res) => {
       if (typeof b.paSecret === 'string' && b.paSecret.trim()) patch.paSecret = b.paSecret.trim();
       if (typeof b.apiKey === 'string' && b.apiKey.trim()) patch.apiKey = b.apiKey.trim();
       if (typeof b.apiSecret === 'string' && b.apiSecret.trim()) patch.apiSecret = b.apiSecret.trim();
+      // Smart Money's own Bitunix account (optional): both keys, or smClear to go back to the main account
+      if (b.smClear) Object.assign(patch, { smApiKey: '', smApiSecret: '' });
+      else if (typeof b.smApiKey === 'string' && b.smApiKey.trim() && typeof b.smApiSecret === 'string' && b.smApiSecret.trim()) {
+        Object.assign(patch, { smApiKey: b.smApiKey.trim(), smApiSecret: b.smApiSecret.trim() });
+      } else if ((b.smApiKey || '').trim() || (b.smApiSecret || '').trim()) return send(res, 400, { error: 'Pon la API key y el secret de la cuenta de Smart Money.' });
       saveSecrets(patch);
       log('info', 'Claves guardadas.');
       return send(res, 200, snapshot());
@@ -284,7 +292,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/exchange/test') {
       try {
-        const available = await bitunix.available({ apiKey: db.secrets.apiKey, apiSecret: db.secrets.apiSecret });
+        const smart = url.searchParams.get('account') === 'smart';
+        const available = await bitunix.available(smart ? { apiKey: db.secrets.smApiKey, apiSecret: db.secrets.smApiSecret } : { apiKey: db.secrets.apiKey, apiSecret: db.secrets.apiSecret });
         return send(res, 200, { ok: true, available });
       } catch (e) {
         return send(res, 200, { ok: false, error: e.message });
