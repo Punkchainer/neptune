@@ -21,7 +21,7 @@ function context() {
     modo: s.mode === 'real' ? 'real (Bitunix)' : 'simulación',
     seguir_senales_price_action: s.enabled ? 'activo' : 'en pausa',
     ajustes: {
-      cuenta_por_operacion: `${s.accountPct} %`,
+      cuenta_por_operacion: s.size?.mode === 'usdt' ? `${s.size.usdt} USDT fijos` : `${s.accountPct} %`,
       operaciones_a_la_vez: maxOpen(),
       apalancamiento: s.leverage.auto ? 'el de la estrategia' : `${s.leverage.value}x`,
       stop: s.sl.auto ? 'el de la estrategia' : `${s.sl.pct} % del precio`,

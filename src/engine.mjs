@@ -119,7 +119,11 @@ const live = () => db.trades.filter((t) => t.status === 'open' || t.status === '
 /** Finds the trade a follow-up signal is about: by its setupId, else by pair and side (one trade per pair). */
 function findTrade(d, statuses = ['open', 'pending']) {
   const pair = String(d.pair || d.symbol || '').toUpperCase();
-  return db.trades.find((x) => statuses.includes(x.status) && (d.setupId ? x.setupId === d.setupId : x.symbol === pair && (!d.side || x.side === d.side)));
+  const live = db.trades.filter((x) => statuses.includes(x.status));
+  const bySetup = d.setupId ? live.find((x) => x.setupId === d.setupId) : null;
+  // a close whose setupId does not match any trade (the strategy lost the opening's id, e.g. after a restart):
+  // by pair and side, as tp and be (one active trade per pair, so it is unambiguous)
+  return bySetup ?? live.find((x) => x.symbol === pair && (!d.side || x.side === d.side));
 }
 
 function noteStrategy(key) {
@@ -129,6 +133,9 @@ function noteStrategy(key) {
   saveStrategies();
   return s.signals === 1;
 }
+
+/** Margin of one trade: a fixed USDT amount (never more than the balance) or a % of the balance. */
+const marginOf = (s, balance) => (s.size?.mode === 'usdt' ? Math.min(Number(s.size.usdt) || 0, balance) : balance * (s.accountPct / 100));
 
 const balanceNow = (s) => (s.mode === 'real' ? bitunix.available(creds()).catch(() => 0) : Promise.resolve(s.paperBalance));
 
@@ -240,9 +247,9 @@ async function openTrade(d, s) {
 
   const lev = Math.max(1, Math.min(Math.round(s.leverage.auto ? Number(d.leverage) || s.leverage.value : s.leverage.value), pair.maxLeverage));
   const balance = await balanceNow(s);
-  const margin = balance * (s.accountPct / 100);
+  const margin = marginOf(s, balance);
   const qty = floor((margin * lev) / entry, pair.qtyDecimals);
-  if (!(qty > 0) || qty < pair.minQty) return log('skip', `${d.pair}: el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}). Sube el % de la cuenta.`);
+  if (!(qty > 0) || qty < pair.minQty) return log('skip', `${d.pair}: el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}). Sube el tamaño por operación.`);
 
   // The strategy's partial TPs, each its share of the starting size (never leaving less than the minimum).
   let left = qty;
@@ -452,9 +459,9 @@ export async function planManual(symbol, side) {
   const tp = round(price * (1 + dir * (s.tp.pct / 100)));
   const lev = Math.max(1, Math.min(Math.round(s.leverage.value), pair.maxLeverage));
   const balance = await balanceNow(s);
-  const margin = balance * (s.accountPct / 100);
+  const margin = marginOf(s, balance);
   const qty = floor((margin * lev) / entry, pair.qtyDecimals);
-  if (!(qty > 0) || qty < pair.minQty) throw new Error(`el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}); sube el % de la cuenta`);
+  if (!(qty > 0) || qty < pair.minQty) throw new Error(`el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}); sube el tamaño por operación`);
   return {
     symbol: sym, coin: sym.replace(/(USDT|USDC)$/, ''), side, price, entry, sl, tp, leverage: lev, margin: +margin.toFixed(2), qty,
     balance: +Number(balance).toFixed(2), pct: s.accountPct, slPct: s.sl.pct, tpPct: s.tp.pct, mode: s.mode,

@@ -389,7 +389,7 @@ function manBody() {
           ${row('Entrada', P(p?.entry), '', 'mono')}
           ${row('Cantidad', p ? `${fmtN(p.qty)} ${esc(p.coin)}` : '—', '', 'mono')}
           ${row('Valor', p ? `$${num(p.notional)}` : '—', '', 'mono')}
-          ${row('Margen', p ? `$${num(p.margin)}` : '—', src(false, `${fmtN(s.accountPct)}% de ${p ? `$${num(p.balance)}` : 'la cuenta'}`), 'mono')}
+          ${row('Margen', p ? `$${num(p.margin)}` : '—', src(false, s.size?.mode === 'usdt' ? `${fmtN(s.size.usdt)} USDT fijos` : `${fmtN(s.accountPct)}% de ${p ? `$${num(p.balance)}` : 'la cuenta'}`), 'mono')}
           ${row('Apalancamiento', `${p ? p.leverage : s.leverage.value}x`, src(s.leverage.auto, `${s.leverage.value}x`))}
           <div class="mt-sep"></div>
           ${row('Stop loss', P(p?.sl), src(s.sl.auto, `${fmtN(s.sl.pct)}%`), 'mono down')}
@@ -814,7 +814,10 @@ function setPiloto() {
     ${group(srow('Seguir las señales de Price Action', s.enabled ? 'Abre las operaciones que manda Price Action. Neptune no decide nada por su cuenta.' : 'En pausa: registra las señales pero no abre nada.', sw(s.enabled, 'enabled')))}
     <div class="set-sec">Tamaño y riesgo</div>
     ${group(
-      srow('% de la cuenta', 'Margen de cada operación sobre tu saldo disponible.', numin('accountPct', s.accountPct, '%')),
+      srow('Tamaño por operación', s.size?.mode === 'usdt' ? 'Un margen fijo en USDT en cada operación.' : 'Un % de tu saldo disponible en cada operación.', seg('size.mode', s.size?.mode || 'pct', [['pct', '% cuenta'], ['usdt', 'USDT fijo']])),
+      s.size?.mode === 'usdt'
+        ? srow('Margen por operación', 'Lo que se pone de margen en cada operación (con el apalancamiento, la posición es mayor).', numin('size.usdt', s.size.usdt, 'USDT'))
+        : srow('% de la cuenta', 'Margen de cada operación sobre tu saldo disponible.', numin('accountPct', s.accountPct, '%')),
       srow('Operaciones a la vez', `Abiertas o pendientes, de 1 a ${L.maxOpenCap}. Una sola por par.`, numin('maxOpen', s.maxOpen ?? L.maxOpen, '')),
       srow('Apalancamiento', s.leverage.auto ? 'Cada señal trae el suyo.' : 'El mismo para todas las operaciones.', seg('leverage.auto', s.leverage.auto, [[true, 'Estrategia'], [false, 'Fijo']])),
       s.leverage.auto ? '' : srow('Apalancamiento fijo', 'Para todas las operaciones.', numin('leverage.value', s.leverage.value, 'x')),

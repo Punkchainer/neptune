@@ -15,12 +15,14 @@ export const DEFAULT_SETTINGS = {
   paperBalance: 1000,
   // Autopilot: the strategies drive every trade. The user only chooses these.
   accountPct: 5, // margin per trade, % of the balance
+  size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 8, // trades open or pending at once (1–20), one per pair
   maxOpenV: 2, // 2 = the default became 8 (5 before): see migrate()
   leverage: { auto: true, value: 10 }, // auto = the strategy's leverage
   sl: { auto: true, pct: 2 }, // auto = the strategy's stop; else % of the price from the entry
   tp: { auto: true, pct: 4 }, // auto = the strategy's take-profits and exits; else one target at % of the price
-  be: { mode: 'strategy', pct: 1 }, // strategy | percent (stop to entry once the price moved pct %) | off
+  be: { mode: 'percent', pct: 1 }, // percent (stop to entry once the price moved pct %) | strategy | off
+  beV: 2, // 2 = the default became percent (strategy before): see migrate()
   // Assistant (any OpenAI-compatible API: OpenAI, OpenRouter, Ollama, vLLM, SGLang…). The key lives in secrets.
   llm: { baseUrl: '', model: '' },
   // Telegram alerts (the bot token lives in secrets): which events send a message.
@@ -54,6 +56,8 @@ function migrate(old) {
   if (old.maxOpenV !== 2) { if (old.maxOpen === undefined || Number(old.maxOpen) === 5) out.maxOpen = 8; out.maxOpenV = 2; }
   if (typeof old.leverage === 'number') out.leverage = { auto: true, value: old.leverage };
   if (old.breakeven && !old.be) out.be = { mode: old.breakeven.enabled === false ? 'off' : 'strategy', pct: 1 };
+  // the default went from strategy to percent (2026-12-09): a strategy saved before then was the old default
+  if (old.beV !== 2) { if (!out.be || out.be.mode === 'strategy') out.be = { mode: 'percent', pct: Number(out.be?.pct) || 1 }; out.beV = 2; }
   const keep = new Set(Object.keys(DEFAULT_SETTINGS));
   return Object.fromEntries(Object.entries(out).filter(([k]) => keep.has(k)));
 }
