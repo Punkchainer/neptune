@@ -52,7 +52,7 @@
     table(['Señal de la estrategia', 'Qué hace Neptune Client'], [
       ['Entrada', 'Pone una orden <b>limit</b> en el precio de la estrategia (con un 0,1 % de margen para que entre en mercados rápidos), con su stop y, si lo hay, su objetivo final en Bitunix. Si no se llena en 15 minutos, se cancela.'],
       ['TP parcial', 'Los TPs de la estrategia están puestos como órdenes limit reduce-only, cada uno con su % del tamaño. Si la estrategia cobra un TP y el tuyo aún no se llenó, lo cobra a mercado.'],
-      ['Break-even', 'Si tu break-even es el de la estrategia, mueve tu stop a <b>tu</b> entrada más un 0,05 % de comisiones. Si el precio ya pasó ese nivel, cierra a mercado.'],
+      ['Break-even', 'Si tu break-even es el de la estrategia o por %, mueve tu stop a <b>tu</b> entrada más un 0,05 % de comisiones. Si el precio ya pasó ese nivel, cierra a mercado.'],
       ['Cierre', 'Cierra lo que quede a mercado (o cancela la entrada si aún no se llenó).'],
     ]));
 
@@ -73,7 +73,7 @@
       ['Apalancamiento', 'El que trae cada señal.', 'Uno fijo para todas.'],
       ['Stop loss', 'El stop exacto de la señal.', 'A este % del precio desde la entrada.'],
       ['Take profit', 'Los TPs parciales y la salida de la estrategia.', 'Un solo objetivo a este % del precio.'],
-      ['Break-even', 'Cuando la estrategia mueve su stop a BE.', 'Cuando el precio avanza este %. O sin break-even.'],
+      ['Break-even', 'Cuando la estrategia mueve su stop a BE.', 'Cuando el precio avanza este % o la estrategia mueve su stop a BE, lo que llegue antes. O sin break-even.'],
     ]));
 
   add('Piloto automático', 'seguridad-fija', 'Límites de seguridad',

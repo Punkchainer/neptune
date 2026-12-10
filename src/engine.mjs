@@ -443,12 +443,16 @@ async function toBreakeven(t, why) {
   return true;
 }
 
-/** The strategy moved its stop to break-even: follow it when the trade's BE rule is the strategy's. */
+/**
+ * The strategy moved its stop to break-even: follow it unless the trade's BE rule is 'off'. With the
+ * % rule too, whichever comes first protects (BE only tightens the stop): a % rule alone missed the
+ * strategy's early BEs (news guard, profit lock) and left the user on the original stop.
+ */
 export async function onSignalBe(d) {
   const t = findTrade(d, ['open']);
   if (!t) return log('info', `${d.pair || d.symbol || '?'}: la estrategia movió su stop a break-even (no tienes esa operación abierta).`);
   const mode = t.rules?.be?.mode ?? 'strategy';
-  if (mode !== 'strategy') return log('info', `${t.symbol}: break-even de la estrategia; tu regla es ${mode === 'off' ? 'sin break-even' : `+${t.rules.be.pct} %`}.`, { tradeId: t.id });
+  if (mode === 'off') return log('info', `${t.symbol}: break-even de la estrategia; tu regla es sin break-even.`, { tradeId: t.id });
   if (!(await toBreakeven(t, 'la estrategia'))) log('info', `${t.symbol}: break-even de la estrategia; tu stop (${t.stop}) ya protege más.`, { tradeId: t.id });
 }
 

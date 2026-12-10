@@ -835,7 +835,7 @@ function setPiloto() {
       s.sl.auto ? '' : srow('Stop loss %', 'Distancia desde la entrada, % del precio.', numin('sl.pct', s.sl.pct, '%')),
       srow('Take profit', s.tp.auto ? 'Los TPs parciales de la estrategia; en Trail el resto sigue al trailing.' : 'Un solo objetivo a un % del precio.', seg('tp.auto', s.tp.auto, [[true, 'Estrategia'], [false, '%']])),
       s.tp.auto ? '' : srow('Take profit %', 'Distancia desde la entrada, % del precio.', numin('tp.pct', s.tp.pct, '%')),
-      srow('Break-even', s.be.mode === 'strategy' ? 'Cuando la estrategia mueve su stop a BE, el tuyo va a tu entrada.' : s.be.mode === 'off' ? 'El stop no se mueve a la entrada.' : 'Al avanzar el precio un %, el stop va a tu entrada.', seg('be.mode', s.be.mode, [['strategy', 'Estrategia'], ['percent', '%'], ['off', 'No']])),
+      srow('Break-even', s.be.mode === 'strategy' ? 'Cuando la estrategia mueve su stop a BE, el tuyo va a tu entrada.' : s.be.mode === 'off' ? 'El stop no se mueve a la entrada.' : 'Al avanzar el precio un %, o cuando la estrategia mueve su stop a BE (lo que llegue antes), el stop va a tu entrada.', seg('be.mode', s.be.mode, [['strategy', 'Estrategia'], ['percent', '%'], ['off', 'No']])),
       s.be.mode === 'percent' ? srow('Break-even al avanzar', '% del precio a favor que activa el BE.', numin('be.pct', s.be.pct, '%')) : '',
     )}
     <div class="set-sec">Estrategias</div>
