@@ -602,6 +602,8 @@ export async function manage() {
 }
 
 let busy = false;
+/** No trade being opened nor managed right now: the auto-update restarts only then. */
+export const idle = () => !busy && inflight.size === 0 && reserving.size === 0;
 export function start() {
   setInterval(async () => {
     if (busy) return;

@@ -193,11 +193,15 @@ docker compose ps                           # comprobar que está en marcha
 
 ### Actualizar a la última versión
 
+Desde la **2.2.0 Neptune se actualiza solo**. Cada 15 minutos, y también cuando la Plataforma avisa por el webhook de que hay versión nueva, mira en GitHub. Si la hay, la descarga, comprueba cada archivo y se reinicia en cuanto no hay ninguna operación abriéndose. Tus ajustes, claves y operaciones se conservan. Si la versión nueva no arranca, vuelve sola a la anterior. Está siempre activa, para que todos los clientes tengan los arreglos a la vez.
+
+Para pasar a la 2.2.0 desde una versión anterior (una sola vez), o si algún día cambian el `Dockerfile` o el `docker-compose.yml`:
+
 ```bash
 cd /opt/neptune && git pull && docker compose up -d --build
 ```
 
-O vuelve a ejecutar el instalador: detecta la instalación y la actualiza. Tus ajustes, claves y operaciones se conservan.
+O vuelve a ejecutar el instalador: detecta la instalación y la actualiza.
 
 ### Copias de seguridad
 
@@ -294,10 +298,10 @@ Necesitas **Node 20 o superior**. Neptune no tiene dependencias.
 
 ```bash
 git clone https://github.com/Punkchainer/neptune && cd neptune
-DASHBOARD_PASSWORD=tu-clave PORT=8080 DATA_DIR=./data node src/server.mjs
+DASHBOARD_PASSWORD=tu-clave PORT=8080 DATA_DIR=./data node src/boot.mjs
 ```
 
-Para dejarlo siempre encendido, usa `systemd` o `pm2`.
+Para dejarlo siempre encendido, usa `systemd` o `pm2`. Con `NEPTUNE_SUPERVISED=1` se reinicia solo al actualizarse (systemd o pm2 lo vuelven a arrancar); sin él, descarga la versión nueva y te pide reiniciar.
 
 ---
 
@@ -307,7 +311,9 @@ Para dejarlo siempre encendido, usa `systemd` o `pm2`.
 
 | Archivo | Qué hace |
 |---|---|
+| `src/boot.mjs` | Arranque: ejecuta la última versión descargada por la actualización automática y vuelve a la anterior si no arranca. |
 | `src/server.mjs` | Servidor HTTP: webhook, sesión, API y archivos del panel. |
+| `src/update.mjs` | Actualización automática desde GitHub (cada 15 min o con el aviso `client_update`). |
 | `src/engine.mjs` | Piloto automático: estrategias, tamaño, orden limit, TPs, break-even y cierres. |
 | `src/llm.mjs` | Asistente: cualquier API de chat compatible con OpenAI, con el contexto del cliente. Solo lectura. |
 | `src/bitunix.mjs` | Cliente firmado de la API de futuros de Bitunix. |
@@ -348,6 +354,8 @@ La Plataforma envía `POST /webhook` con JSON y estas cabeceras:
 - `strategy`: `neptunex` (NeptuneX Trail), `3k` o el nombre de una estrategia nueva. Sin él, se deduce del formato.
 - `share`: el % del tamaño inicial que cierra cada TP. Si los TPs suman 100 %, el último es el objetivo final; si no, el resto lo cierra la estrategia con `close`.
 - Los avisos `tp`, `be` y `close` se emparejan por `setupId` o, si no viene, por par y lado. Los avisos con un `id` ya recibido se ignoran.
+
+Aviso de versión nueva: `"event": "client_update"` (o `data.kind: "client_update"`), firmado igual. Solo hace que Neptune mire GitHub en ese momento: lo que se instala sale siempre del repositorio oficial.
 
 Respuestas: `200` aceptado · `400` formato no reconocido · `401` firma inválida · `413` cuerpo de más de 64 KB.
 

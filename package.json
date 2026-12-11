@@ -1,12 +1,12 @@
 {
   "name": "neptune-client",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "description": "Neptune Client: cliente open source en piloto automático que sigue las señales de NeptuneX Trail, la Estrategia 3K y nuevas estrategias, y opera en Bitunix (simulación o real) con asistente LLM.",
   "license": "MIT",
   "type": "module",
-  "main": "src/server.mjs",
+  "main": "src/boot.mjs",
   "scripts": {
-    "start": "node src/server.mjs"
+    "start": "node src/boot.mjs"
   },
   "engines": {
     "node": ">=20"

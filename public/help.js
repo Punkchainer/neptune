@@ -27,7 +27,7 @@
     <p>El instalador pone Docker, descarga Neptune Client en ${kbd('/opt/neptune')}, crea una contraseña para el panel y lo arranca en <b>simulación</b>. Al terminar te muestra la dirección del panel y la contraseña.</p>
     ${note('info', 'Abre el puerto', 'Abre el puerto 8080 en el firewall de tu proveedor de VPS para que lleguen las señales.')}
     <p class="h-muted">Sin Docker:</p>
-    ${code('git clone https://github.com/Punkchainer/neptune && cd neptune\nDASHBOARD_PASSWORD=tu-clave PORT=8080 node src/server.mjs', 'bash')}`);
+    ${code('git clone https://github.com/Punkchainer/neptune && cd neptune\nDASHBOARD_PASSWORD=tu-clave PORT=8080 node src/boot.mjs', 'bash')}`);
 
   add('Primeros pasos', 'conectar', 'Conectar las señales',
     'Un código une tu Neptune Client con la Plataforma.',
@@ -161,7 +161,7 @@ await fetch('http://IP:8080/webhook', { method: 'POST', headers: { 'content-type
 
   // ------------------------------------------------------------------ Mantenimiento
   add('Mantenimiento', 'actualizar', 'Actualizar',
-    'Tus ajustes, claves y operaciones se conservan.',
+    'Desde la 2.2.0 Neptune se actualiza solo: cada 15 minutos mira si hay versión nueva y la instala cuando no hay ninguna operación abriéndose. Está siempre activa. Tus ajustes, claves y operaciones se conservan. Para pasar a la 2.2.0 desde una versión anterior, una sola vez:',
     code(`cd /opt/neptune && git pull && docker compose up -d --build`, 'bash'));
 
   add('Mantenimiento', 'comandos', 'Comandos útiles',

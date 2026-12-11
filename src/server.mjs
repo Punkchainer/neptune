@@ -12,6 +12,7 @@ import { checkReferral, referralOk, referralOn, referralPublic, startReferral } 
 import { sendTelegram, startNotify, telegramPublic } from './notify.mjs';
 import { chat as llmChat, chatStream as llmStream, llmPublic, test as llmTest } from './llm.mjs';
 import { bitunix } from './bitunix.mjs';
+import { checkUpdate, startUpdates, updatePublic } from './update.mjs';
 
 const PORT = Number(process.env.PORT || 8080);
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -114,6 +115,7 @@ function snapshot() {
     events: db.events.slice(0, 120),
     stats: stats(),
     version: VERSION,
+    update: updatePublic(),
     now: Date.now(),
   };
 }
@@ -154,6 +156,8 @@ async function webhook(req, res) {
   if (!firstTime(msg.id)) return;
   addEvent({ id: msg.id, at: Date.now(), kind: 'webhook', event: msg.event, text: msg.text, data: msg.data });
   const d = msg.data || {};
+  // "there is a new version": only a trigger, what gets installed always comes from the official GitHub repo
+  if (msg.event === 'client_update' || d.kind === 'client_update') return void checkUpdate('webhook');
   try {
     // Any strategy's signal: open, partial take-profit, break-even or close (old 3K format included).
     const kind = d.kind || (d.status === 'open' ? 'open' : d.status === 'closed' ? 'close' : d.status);
@@ -259,6 +263,10 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: e.message });
       }
       log('info', 'Ajustes guardados.');
+      return send(res, 200, snapshot());
+    }
+    if (req.method === 'POST' && p === '/api/update/check') {
+      await checkUpdate('manual');
       return send(res, 200, snapshot());
     }
     if (req.method === 'POST' && p === '/api/settings/reset') {
@@ -417,6 +425,7 @@ server.listen(PORT, () => {
   console.log(`Neptune Client v${VERSION} en el puerto ${PORT} · modo ${db.settings.mode}`);
   start();
   startNotify();
+  startUpdates();
   startReferral((why) => {
     saveSettings({ ...db.settings, mode: 'paper' });
     log('warn', `Modo simulación: ${why || 'tu cuenta de Bitunix ya no está verificada como referida'}. Las operaciones abiertas siguen gestionándose.`);

@@ -923,8 +923,27 @@ function setCuenta() {
     <div class="set-sec">Sesión</div>
     ${group(
       srow('Cerrar sesión', 'Sal del panel en este navegador.', '<button class="sbtn warn" id="logoutMenu">Salir</button>'),
-      srow('Versión', 'Neptune Client · MIT · open source', val(`v${esc(S.version)}`)),
+    )}
+    <div class="set-sec">Versión</div>
+    ${group(
+      srow('Versión', `Neptune Client · MIT · open source${updText() ? ` · ${updText()}` : ''}`, val(`v${esc(S.version)}`)),
+      srow('Actualización automática', 'Cada 15 minutos busca la versión nueva y se instala sola cuando no hay ninguna operación abriéndose. Tus ajustes, claves y operaciones se conservan.', '<span class="tag ok">siempre activa</span>'),
+      srow('Buscar ahora', 'Comprueba si hay una versión nueva y, si la hay, la instala.', '<button class="sbtn" id="updNow">Buscar</button>'),
     )}`;
+}
+function updText() {
+  const u = S.update || {};
+  const v = u.latest ? `v${esc(u.latest)}` : '';
+  return {
+    current: 'estás en la última versión',
+    checking: 'buscando versión nueva…',
+    downloading: `descargando ${v}…`,
+    restarting: `instalando ${v}: se reinicia en unos segundos`,
+    ready: `${v} descargada: reinicia Neptune para aplicarla`,
+    failed: esc(u.error || ''),
+    error: esc(u.error || ''),
+    unsupported: 'actualiza con git pull (ver Ayuda)',
+  }[u.status] || '';
 }
 const dirty = () => setTab === 'piloto' ? JSON.stringify(draft) !== JSON.stringify({ ...S.settings, llm: draft.llm }) : setTab === 'asistente' || setTab === 'avisos';
 function renderSettings(bodyOnly = false) {
@@ -1126,6 +1145,7 @@ document.addEventListener('click', async (e) => {
       renderSettings();
       return rerender();
     }
+    if (el.id === 'updNow') { toast('Buscando versión nueva…'); S = await api('POST', '/api/update/check'); toast(updText() || 'Hecho', S.update?.status === 'error' || S.update?.status === 'failed'); return renderSettings(); }
     if (el.id === 'toggleAuto') { S = await api('PUT', '/api/settings', { ...S.settings, enabled: !S.settings.enabled }); toast(S.settings.enabled ? 'Siguiendo las señales de Price Action' : 'En pausa: las señales no se abren'); return rerender(); }
     if (el.dataset.copy) return copyText(el.dataset.copy);
     if (el.id === 'rotateHook') {
