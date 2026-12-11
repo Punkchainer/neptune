@@ -28,7 +28,7 @@ export const LIMITS = {
   entryExpiryMin: 15, // an entry limit not filled by then is cancelled
   slipPct: 0.1, // the entry may fill up to this % worse than the strategy's price
   beOffsetPct: 0.05, // break-even = entry + this % (fees)
-  maxDailyLossPct: 10, // % of the balance lost today that pauses new entries
+  maxDailyLossPct: 0, // % of the balance lost today that pauses new entries; 0 = off (PunkChainer, 2026-12-11)
 };
 
 /** Trades open or pending at once: the user's setting (Ajustes › Tamaño y riesgo). */
@@ -174,7 +174,7 @@ async function refuse(d, s) {
   if (s.mode === 'real' && (!db.secrets.apiKey || !db.secrets.apiSecret)) return 'faltan tus claves de Bitunix';
   if (s.mode === 'real' && !referralOk()) return 'tu cuenta de Bitunix no está verificada como referida de PunkChainer';
   const balance = await balanceNow(s, account);
-  if (balance > 0 && -stats().todayPnl >= balance * (LIMITS.maxDailyLossPct / 100)) return `pérdida del día por encima del ${LIMITS.maxDailyLossPct} % de la cuenta`;
+  if (LIMITS.maxDailyLossPct > 0 && balance > 0 && -stats().todayPnl >= balance * (LIMITS.maxDailyLossPct / 100)) return `pérdida del día por encima del ${LIMITS.maxDailyLossPct} % de la cuenta`;
   return null;
 }
 

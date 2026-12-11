@@ -80,7 +80,6 @@
     'Fijos para todos: no se pueden desactivar.',
     table(['Límite', 'Valor'], [
       ['Una operación por par', 'nunca dos a la vez en el mismo par'],
-      ['Pérdida máxima del día', '10 % de la cuenta: no abre nada más hasta mañana (UTC)'],
       ['Deslizamiento máximo en la entrada', '0,1 % sobre el precio de la estrategia'],
       ['Entrada sin llenar', 'se cancela a los 15 minutos'],
       ['Señal caducada', 'más de 180 segundos'],
@@ -112,7 +111,7 @@
       ['Apalancamiento', 'Tu apalancamiento fijo.'],
       ['Stop y objetivo', 'Tus % de stop y take profit (no hay estrategia de la que tomarlos).'],
       ['Break-even', 'Tu regla de break-even por %.'],
-      ['Límites', 'Los mismos que las señales: máximo de operaciones a la vez, una por par y pérdida máxima del día.'],
+      ['Límites', 'Los mismos que las señales: máximo de operaciones a la vez y una por par.'],
     ])}
     ${note('warn', 'Modo real', 'En modo real la orden va a tu cuenta de Bitunix. La ventana y el chat lo indican en rojo como REAL antes de confirmar.')}
     <p>Las operaciones manuales aparecen como estrategia <b>Manual</b> y se pueden abrir aunque el seguimiento de señales esté en pausa.</p>`);

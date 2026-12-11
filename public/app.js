@@ -843,7 +843,7 @@ function setPiloto() {
     <p class="hint">Las estrategias son las que Price Action envía. Si llega una nueva, se reconoce por su nombre y se sigue con estos mismos ajustes.</p>
     <div class="set-sec">Seguridad fija</div>
     ${group(
-      srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)),
+      L.maxDailyLossPct > 0 ? srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)) : '',
       srow('Deslizamiento máximo', 'Sobre el precio de entrada de la estrategia.', val(`${L.slipPct}%`)),
       srow('Entrada sin llenar', 'Se cancela pasado este tiempo.', val(`${L.entryExpiryMin} min`)),
     )}`;
