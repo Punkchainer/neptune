@@ -188,6 +188,8 @@ function cleanSettings(b) {
     paperBalance: num(b.paperBalance, 10, 1e9, s.paperBalance),
     accountPct: num(b.accountPct, 0.5, 100, s.accountPct),
     smart: { enabled: b.smart?.enabled ?? s.smart.enabled, pct: num(b.smart?.pct, 0.5, 100, s.smart.pct) },
+    follow: Object.fromEntries(Object.entries({ ...s.follow, ...(b.follow && typeof b.follow === 'object' ? b.follow : {}) })
+      .filter(([k]) => /^[a-z0-9_-]{1,32}$/.test(k)).map(([k, v]) => [k, v !== false])),
     size: { mode: b.size?.mode === 'usdt' ? 'usdt' : b.size?.mode === 'pct' ? 'pct' : s.size.mode, usdt: num(b.size?.usdt, 1, 1e7, s.size.usdt) },
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },

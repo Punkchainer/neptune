@@ -52,6 +52,12 @@ const creds = () => ({ apiKey: db.secrets.apiKey, apiSecret: db.secrets.apiSecre
 /** Smart Money has its own Bitunix account when both of its keys are saved. */
 export const smartOwn = () => Boolean(db.secrets.smApiKey && db.secrets.smApiSecret);
 const smartCreds = () => ({ apiKey: db.secrets.smApiKey, apiSecret: db.secrets.smApiSecret });
+/** Does this client follow the strategy's signals? (settings.follow; 'trail' is NeptuneX Trail; a new strategy: yes) */
+export const follows = (k) => {
+  const key = k === 'trail' ? 'neptunex' : k;
+  return db.settings.follow?.[key] !== false;
+};
+
 /** The account a strategy trades on: 'smart' (Smart Money with its own keys) or 'main'. */
 const accountFor = (strategy) => (isPremium(strategy) && smartOwn() ? 'smart' : 'main');
 /** The keys of the account a trade lives on (trades from before accounts existed are on the main one). */
@@ -226,8 +232,9 @@ export async function onSignalOpen(raw) {
   d.setupId = String(raw.setupId || raw.tradeId || `${d.strategy}-${d.pair}-${d.openedAt}`);
   d.coin = raw.coin || d.pair.replace(/(USDT|USDC|USD)$/, '');
   if (!d.pair || !d.side) return log('skip', 'Señal sin par o sin lado: ignorada.');
-  if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. El piloto automático la sigue.`);
+  if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. ${follows(d.strategy) ? 'El piloto automático la sigue.' : 'La tienes desactivada en tus ajustes.'}`);
   const s = db.settings;
+  if (!d.manual && !follows(d.strategy)) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, has desactivado esta estrategia en tus ajustes.`, { setupId: d.setupId });
   const busy = inflight.has(d.setupId) ? 'ya recibida (no se repite)' : inflight.has(d.pair) ? `ya hay una operación activa en ${d.pair}` : null;
   if (busy) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${busy}.`, { setupId: d.setupId });
   // reserve the slot BEFORE any await: refuse() waits for the balance (Bitunix), and signals that arrived meanwhile

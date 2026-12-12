@@ -61,10 +61,10 @@
     `${table(['Estrategia', 'Cómo opera'], [
       ['NeptuneX Trail', 'Entradas por tendencia, ruptura y compresión. Cobra parciales (TP1 y TP2) y deja correr el resto con un trailing stop: el resto lo cierra la estrategia.'],
       ['Estrategia 3K', 'Un stop y un objetivo por setup.'],
-      ['Big Cap', 'Solo grandes (BTC, ETH, SOL, BNB, BCH): stop, varios take profits parciales y break-even al tocar el primero.'],
+      ['Big Cap', 'Grandes y algunas altcoins líquidas (BTC, ETH, SOL, BNB, BCH, SUI, AVAX…): stop, varios take profits parciales y break-even al tocar el primero.'],
       ['Nuevas', 'Si llega una señal con un nombre de estrategia que no conoce, la registra como <b>nueva</b> y la sigue con tus mismos ajustes.'],
     ])}
-    <p>En <b>Piloto automático</b> ves las estrategias detectadas, cuántas señales envió cada una y cuándo llegó la última. En <b>Trading</b>, el resultado de cada una.</p>`);
+    <p>En <b>Piloto automático › Estrategias</b> eliges cuáles quieres recibir: las tres vienen <b>encendidas</b>. Si apagas una, sus señales nuevas se bloquean en tu cliente y no se abren; las operaciones que ya tenía abiertas siguen hasta cerrarse. Las plazas de <b>operaciones a la vez</b> son una sola bolsa: las que deja libres la estrategia apagada las usan las demás. Ahí ves también cuántas señales envió cada una y cuándo llegó la última. En <b>Trading</b>, el resultado de cada una.</p>`);
 
   add('Piloto automático', 'ajustes', 'Tus ajustes',
     'Lo único que cambias. Valen para las operaciones nuevas.',

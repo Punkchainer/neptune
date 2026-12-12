@@ -18,6 +18,9 @@ export const DEFAULT_SETTINGS = {
   // Smart Money (NeptuneX's 4h SMC strategy, BTC/ETH/BCH/SOL): premium, outside maxOpen, its own % of the account it
   // trades on; with its own Bitunix keys (secrets.smApiKey / smApiSecret) it goes to that account by itself
   smart: { enabled: true, pct: 10 },
+  // Which strategies' signals this client follows (2.3.0): all on by default; one turned off is blocked here (its new
+  // signals are logged and not opened; trades already open keep following their strategy until they close).
+  follow: { neptunex: true, '3k': true, bigcap: true },
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
   maxOpenV: 4, // 4 = the default became 12 (10 before, then 8, then 5): see migrate()

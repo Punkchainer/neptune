@@ -806,6 +806,15 @@ const srow = (title, sub, right) => `<div class="srow"><div class="srow-l"><b>${
 const group = (...rows) => `<div class="sgroup">${rows.filter(Boolean).join('')}</div>`;
 const val = (v) => `<span class="val">${v}</span>`;
 
+/** The strategies to switch on / off: NeptuneX Trail, Estrategia 3K and Big Cap always, plus any other seen. */
+function followList(seen) {
+  const base = [['neptunex', { name: 'NeptuneX Trail' }], ['3k', { name: 'Estrategia 3K' }], ['bigcap', { name: 'Big Cap' }]];
+  const by = Object.fromEntries(seen.map(([k, v]) => [k === 'trail' ? 'neptunex' : k, v]));
+  const out = base.map(([k, v]) => [k, { ...v, ...(by[k] || {}), name: v.name }]);
+  for (const [k, v] of Object.entries(by)) if (!out.some(([x]) => x === k) && !['phases', 'smartmoney', 'manual'].includes(k)) out.push([k, v]);
+  return out;
+}
+
 function setPiloto() {
   const s = draft;
   const L = S.limits;
@@ -839,8 +848,12 @@ function setPiloto() {
       s.be.mode === 'percent' ? srow('Break-even al avanzar', '% del precio a favor que activa el BE.', numin('be.pct', s.be.pct, '%')) : '',
     )}
     <div class="set-sec">Estrategias</div>
-    ${group(...(strategies.length ? strategies : [['neptunex', { name: 'NeptuneX Trail' }], ['3k', { name: 'Estrategia 3K' }]]).map(([, v]) => srow(esc(v.name), v.signals ? `${v.signals} señales · última ${day(v.lastSeen)} ${time(v.lastSeen)}` : 'Esperando señales', '<span class="tag">auto</span>')))}
-    <p class="hint">Las estrategias son las que Price Action envía. Si llega una nueva, se reconoce por su nombre y se sigue con estos mismos ajustes.</p>
+    ${group(...followList(strategies).map(([k, v]) => {
+      const on = s.follow?.[k] !== false;
+      const seen = v.signals ? `${v.signals} señales · última ${day(v.lastSeen)} ${time(v.lastSeen)}` : 'Esperando señales';
+      return srow(esc(v.name), on ? seen : 'Desactivada: sus señales nuevas no se abren.', sw(on, `follow.${k}`));
+    }))}
+    <p class="hint">Elige qué estrategias quieres recibir: las apagadas se bloquean aquí y sus señales nuevas no se abren (las operaciones ya abiertas siguen hasta cerrarse). Si llega una estrategia nueva, se sigue con estos mismos ajustes.</p>
     <div class="set-sec">Seguridad fija</div>
     ${group(
       L.maxDailyLossPct > 0 ? srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)) : '',
