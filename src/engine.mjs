@@ -22,7 +22,7 @@ export const changed = () => listeners.forEach((fn) => fn());
 
 // Fixed safety (not settings): the autopilot keeps them for everybody.
 export const LIMITS = {
-  maxOpen: 8, // default trades open or pending at once (the user's setting, 1–maxOpenCap)
+  maxOpen: 10, // default trades open or pending at once (the user's setting, 1–maxOpenCap)
   maxOpenCap: 20,
   maxAgeSec: 180, // older signals are ignored
   entryExpiryMin: 15, // an entry limit not filled by then is cancelled

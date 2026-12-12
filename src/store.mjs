@@ -19,8 +19,8 @@ export const DEFAULT_SETTINGS = {
   // trades on; with its own Bitunix keys (secrets.smApiKey / smApiSecret) it goes to that account by itself
   smart: { enabled: true, pct: 10 },
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
-  maxOpen: 8, // trades open or pending at once (1–20), one per pair
-  maxOpenV: 2, // 2 = the default became 8 (5 before): see migrate()
+  maxOpen: 10, // trades open or pending at once (1–20), one per pair
+  maxOpenV: 3, // 3 = the default became 10 (8 before, 5 before that): see migrate()
   leverage: { auto: true, value: 10 }, // auto = the strategy's leverage
   sl: { auto: true, pct: 2 }, // auto = the strategy's stop; else % of the price from the entry
   tp: { auto: true, pct: 4 }, // auto = the strategy's take-profits and exits; else one target at % of the price
@@ -56,7 +56,9 @@ function migrate(old) {
   if (!old || typeof old !== 'object') return {};
   const out = { ...old };
   // the default went from 5 to 8 (2026-12-08): a 5 saved before then was the old default, not a choice
-  if (old.maxOpenV !== 2) { if (old.maxOpen === undefined || Number(old.maxOpen) === 5) out.maxOpen = 8; out.maxOpenV = 2; }
+  if (old.maxOpenV !== 2 && old.maxOpenV !== 3) { if (old.maxOpen === undefined || Number(old.maxOpen) === 5) out.maxOpen = 8; out.maxOpenV = 2; }
+  // and from 8 to 10 (PunkChainer, 2026-12-12): an 8 saved before then was the default, not a choice
+  if (out.maxOpenV !== 3) { if (out.maxOpen === undefined || Number(out.maxOpen) === 8) out.maxOpen = 10; out.maxOpenV = 3; }
   if (typeof old.leverage === 'number') out.leverage = { auto: true, value: old.leverage };
   if (old.breakeven && !old.be) out.be = { mode: old.breakeven.enabled === false ? 'off' : 'strategy', pct: 1 };
   // the default went from strategy to percent (2026-12-09): a strategy saved before then was the old default

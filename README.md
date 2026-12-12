@@ -28,7 +28,7 @@
 
 ## Qué hace
 
-- **Piloto automático.** La estrategia decide cada entrada y cada salida. Tú eliges el **% de la cuenta** por operación, cuántas **operaciones a la vez** (1–20, 8 por defecto), el **apalancamiento**, el **stop loss**, el **take profit** y el **break-even**. Cada una puede seguir a la estrategia o usar tu propio %.
+- **Piloto automático.** La estrategia decide cada entrada y cada salida. Tú eliges el **% de la cuenta** por operación, cuántas **operaciones a la vez** (1–20, 10 por defecto), el **apalancamiento**, el **stop loss**, el **take profit** y el **break-even**. Cada una puede seguir a la estrategia o usar tu propio %.
 - **Varias estrategias.** NeptuneX Trail (TPs parciales y trailing hasta que la estrategia cierra), la Estrategia 3K y las nuevas: si llega una señal con un nombre de estrategia que no conoce, la registra y la sigue con tus ajustes.
 - **Solo acepta señales firmadas.** Cada aviso se comprueba con una clave HMAC-SHA256 que Neptune Client crea solo.
 - **Una operación por señal, nunca repetida.** Entrada limit al precio de la estrategia (con un 0,1 % de margen como máximo), con su stop y su objetivo en Bitunix. Se cancela si no se llena en 15 minutos o si la estrategia cierra antes.
