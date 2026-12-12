@@ -34,7 +34,7 @@ export const LIMITS = {
 /** Trades open or pending at once: the user's setting (Ajustes › Tamaño y riesgo). */
 export const maxOpen = () => Math.min(LIMITS.maxOpenCap, Math.max(1, Math.round(Number(db.settings.maxOpen) || LIMITS.maxOpen)));
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', bigcap: 'Big Cap', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual' };
 /** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
 export const PREMIUM = new Set(['phases', 'smartmoney']);
 export const isPremium = (k) => PREMIUM.has(String(k || ''));
