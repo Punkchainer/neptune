@@ -189,6 +189,16 @@ export const bitunix = {
     return new Set(list.map((o) => String(o.orderId)));
   },
 
+  /** Adds to an open position at market (same side): the TP1 add-on. */
+  addMarket(creds, { symbol, side, qty, clientId }) {
+    return request({
+      method: 'POST',
+      path: '/api/v1/futures/trade/place_order',
+      creds,
+      body: { symbol, side: side === 'LONG' ? 'BUY' : 'SELL', tradeSide: 'OPEN', orderType: 'MARKET', qty: String(qty), clientId },
+    });
+  },
+
   /** Closes part of a position at market. */
   closePart(creds, { symbol, side, qty, positionId }) {
     return request({

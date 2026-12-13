@@ -431,12 +431,56 @@ export async function onSignalTp(d) {
       book(t, price, x.qty, `TP${n}`);
       saveTrades();
       log('tp', `${t.symbol}: TP${n} de la estrategia, cobrado el ${Math.round(x.pct)} % a ${price}.`, { tradeId: t.id });
+      if (t.status === 'open' && t.tps[0]?.done && !t.tp1Done) await atTp1(t, price);
     } else if (!x && n >= Number(d.total || n) && t.qtyOpen > 0 && t.tp === null) {
       await closeRest(t, await priceOf(t), `TP${n} final de la estrategia`);
     }
   } catch (e) {
     log('error', `${t.symbol}: no pude cobrar el TP${n} (${e.message}).`);
   }
+}
+
+/**
+ * TP1 reached (2.6.0, settings.tp1): add the starting size again at market and move the stop to break-even on the
+ * new average entry. If the price comes back, the added part leaves at zero and TP1's profit stays banked; the added
+ * part rides to the final target (or the strategy's close). Once per trade; an add-on that fails still gets the BE.
+ */
+async function atTp1(t, price) {
+  t.tp1Done = true;
+  saveTrades();
+  const rule = db.settings.tp1 || {};
+  // the add-on is the user's own size for this trade (their % or fixed USDT, their leverage), only with its switch on
+  if (rule.add === true) {
+    const add = floor(t.qty, t.qtyDecimals);
+    if (add >= (t.minQty || 0) && price > 0) {
+      try {
+        let avg = (t.entry * t.qtyOpen + price * add) / (t.qtyOpen + add);
+        if (t.mode === 'real') {
+          await bitunix.addMarket(credsOf(t), { symbol: t.symbol, side: t.side, qty: add, clientId: cid(t.setupId, 'tp1add') });
+          const pos = (await bitunix.positions(credsOf(t), t.symbol).catch(() => [])).find((x) => x.side === t.side && x.qty > 0);
+          if (pos?.entry) avg = pos.entry;
+          if (pos?.positionId) t.positionId = pos.positionId;
+          // the position's stop and target cover the added part too
+          await bitunix.setStop(credsOf(t), { symbol: t.symbol, positionId: t.positionId, sl: t.stop, tp: t.tp }).catch(() => {});
+        }
+        // what is left now has one average entry: the TP1 already booked kept the old one
+        t.entry = +avg.toFixed(t.priceDecimals + 2);
+        t.qtyOpen = +(t.qtyOpen + add).toFixed(10);
+        t.added = add;
+        saveTrades();
+        log('open', `${t.symbol}: TP1 tocado, entra el doble · +${add} a ${price} (entrada media ${+avg.toFixed(t.priceDecimals)}).`, { tradeId: t.id });
+      } catch (e) {
+        log('warn', `${t.symbol}: TP1 tocado pero no pude añadir el doble (${e.message}).`, { tradeId: t.id });
+      }
+    }
+  }
+  // the user's settings always rule: no BE here if their break-even is off ("sin break-even") or this switch is off
+  if (rule.be !== false && t.rules?.be?.mode !== 'off' && t.status === 'open') {
+    // the BE goes on the average entry, so it must move even if a BE was already set on the first entry
+    t.beDone = false;
+    if (!(await toBreakeven(t, 'TP1 tocado'))) log('info', `${t.symbol}: TP1 tocado; el stop (${t.stop}) ya protege más que el break-even.`, { tradeId: t.id });
+  }
+  changed();
 }
 
 /** Moves this trade's stop to ITS OWN entry (+ fees), if that protects more than its stop now. */
@@ -595,6 +639,7 @@ export async function manage() {
           book(t, x.price, x.qty, `TP${x.n ?? ''}`);
           log('tp', `${t.symbol}: TP${x.n ?? ''} a ${x.price}, cobrado el ${Math.round(x.pct)} %.`, { tradeId: t.id });
         }
+        if (t.status === 'open' && t.tps[0]?.done && !t.tp1Done) await atTp1(t, p);
         // Client-side guard for a moved stop that Bitunix did not take.
         if (t.stop !== t.sl && against(t.stop)) await closeRest(t, p, t.beDone ? 'break-even' : 'stop movido');
         continue;
@@ -612,6 +657,7 @@ export async function manage() {
         book(t, x.price, x.qty, `TP${x.n ?? ''}`);
         log('tp', `${t.symbol}: TP${x.n ?? ''} a ${x.price}, cobrado el ${Math.round(x.pct)} %.`, { tradeId: t.id });
       }
+      if (t.status === 'open' && t.tps[0]?.done && !t.tp1Done) await atTp1(t, p);
       if (t.status === 'open' && reached(t.tp)) await closeRest(t, t.tp, 'objetivo');
     } catch (e) {
       log('error', `${t.symbol}: ${e.message}`);
