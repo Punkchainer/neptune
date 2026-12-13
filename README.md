@@ -1,6 +1,6 @@
 # Neptune Client
 
-**Neptune Client** es un cliente **open source** (MIT) que ejecuta las señales de **Price Action**. No opera por su cuenta: solo abre lo que manda Price Action o lo que abres tú a mano. Corre en tu propio servidor, recibe por un webhook firmado las señales de las estrategias (**NeptuneX Trail**, la **Estrategia 3K** y cualquier estrategia nueva que llegue con su nombre) y las ejecuta en **Bitunix**: entrada, take profits parciales, break-even y cierre. Arranca en **simulación**: opera en papel con precios reales y sin dinero hasta que tú decidas lo contrario.
+**Neptune Client** es un cliente **open source** (MIT) que ejecuta las señales de **Price Action**. No opera por su cuenta: solo abre lo que manda Price Action o lo que abres tú a mano. Corre en tu propio servidor, recibe por un webhook firmado las señales de las estrategias (**NeptuneX**, la **Estrategia 3K** y cualquier estrategia nueva que llegue con su nombre) y las ejecuta en **Bitunix**: entrada, take profits parciales, break-even y cierre. Arranca en **simulación**: opera en papel con precios reales y sin dinero hasta que tú decidas lo contrario.
 
 > Proyecto de la comunidad PunkChainer. **No es un producto oficial de la Plataforma.** Es software educativo y se ofrece tal cual, sin garantías: tú decides si lo usas en real y eres el único responsable de tus operaciones y de tus claves. Operar con apalancamiento puede hacerte perder todo el margen. Empieza siempre en simulación.
 
@@ -29,7 +29,7 @@
 ## Qué hace
 
 - **Piloto automático.** La estrategia decide cada entrada y cada salida. Tú eliges el **% de la cuenta** por operación, cuántas **operaciones a la vez** (1–20, 12 por defecto), el **apalancamiento**, el **stop loss**, el **take profit** y el **break-even**. Cada una puede seguir a la estrategia o usar tu propio %.
-- **Varias estrategias.** NeptuneX Trail (TPs parciales y trailing hasta que la estrategia cierra), la Estrategia 3K y las nuevas: si llega una señal con un nombre de estrategia que no conoce, la registra y la sigue con tus ajustes.
+- **Varias estrategias.** NeptuneX, la estrategia principal (TPs parciales y break-even), la Estrategia 3K y las nuevas: si llega una señal con un nombre de estrategia que no conoce, la registra y la sigue con tus ajustes.
 - **Solo acepta señales firmadas.** Cada aviso se comprueba con una clave HMAC-SHA256 que Neptune Client crea solo.
 - **Una operación por señal, nunca repetida.** Entrada limit al precio de la estrategia (con un 0,1 % de margen como máximo), con su stop y su objetivo en Bitunix. Se cancela si no se llena en 15 minutos o si la estrategia cierra antes.
 - **Sigue cada paso de la estrategia:** TPs parciales, break-even (tu stop pasa a tu entrada más comisiones) y cierre.
@@ -154,7 +154,7 @@ La Plataforma envía un aviso de prueba y, en unos segundos, Neptune pasa a **Co
 ### Paso 7 · Configura el piloto automático y prueba
 
 1. En **Piloto automático** elige el % de la cuenta, el apalancamiento, el stop, el take profit y el break-even (cada uno: el de la estrategia o tu %). Pulsa **Guardar**.
-2. En **Trading** pulsa **Señal de prueba**: verás una operación simulada de NeptuneX Trail en BTC, con sus TPs parciales.
+2. En **Trading** pulsa **Señal de prueba**: verás una operación simulada de NeptuneX en BTC, con sus TPs parciales.
 3. Deja Neptune Client en simulación unos días y mira cómo se comporta con señales reales.
 4. Opcional: en **Asistente** conecta tu LLM y pregúntale por tus operaciones.
 
@@ -351,7 +351,7 @@ La Plataforma envía `POST /webhook` con JSON y estas cabeceras:
 ```
 
 - `kind`: `open`, `tp` (con `n`), `be` o `close`. El formato antiguo de la Estrategia 3K (`status: "open"` / `"closed"`, `pair`, `tp`) también vale.
-- `strategy`: `neptunex` (NeptuneX Trail), `3k` o el nombre de una estrategia nueva. Sin él, se deduce del formato.
+- `strategy`: `neptunex` (NeptuneX; antes `bigcap`), `3k` o el nombre de una estrategia nueva. Sin él, se deduce del formato.
 - `share`: el % del tamaño inicial que cierra cada TP. Si los TPs suman 100 %, el último es el objetivo final; si no, el resto lo cierra la estrategia con `close`.
 - Los avisos `tp`, `be` y `close` se emparejan por `setupId` o, si no viene, por par y lado. Los avisos con un `id` ya recibido se ignoran.
 

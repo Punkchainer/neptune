@@ -16,7 +16,7 @@ const ago = (ms) => {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
   return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
 };
-const STRAT = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', bigcap: 'Big Cap', phases: 'Pivot & Phases', manual: 'Manual' };
+const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual' };
 const stratName = (k) => S?.strategies?.[k]?.name || STRAT[k] || String(k || 'Estrategia 3K');
 
 const I = {
@@ -806,10 +806,16 @@ const srow = (title, sub, right) => `<div class="srow"><div class="srow-l"><b>${
 const group = (...rows) => `<div class="sgroup">${rows.filter(Boolean).join('')}</div>`;
 const val = (v) => `<span class="val">${v}</span>`;
 
-/** The strategies to switch on / off: NeptuneX Trail, Estrategia 3K and Big Cap always, plus any other seen. */
+/** The strategies to switch on / off: NeptuneX and Estrategia 3K always, plus any other seen ('trail' and 'bigcap',
+ * the old names, count as NeptuneX: Big Cap became NeptuneX in 2.4.0). */
 function followList(seen) {
-  const base = [['neptunex', { name: 'NeptuneX Trail' }], ['3k', { name: 'Estrategia 3K' }], ['bigcap', { name: 'Big Cap' }]];
-  const by = Object.fromEntries(seen.map(([k, v]) => [k === 'trail' ? 'neptunex' : k, v]));
+  const base = [['neptunex', { name: 'NeptuneX' }], ['3k', { name: 'Estrategia 3K' }]];
+  const by = {};
+  for (const [k0, v] of seen) {
+    const k = k0 === 'trail' || k0 === 'bigcap' ? 'neptunex' : k0;
+    const o = by[k];
+    by[k] = !o ? v : { ...o, signals: (o.signals || 0) + (v.signals || 0), lastSeen: [o.lastSeen, v.lastSeen].filter(Boolean).sort().pop() };
+  }
   const out = base.map(([k, v]) => [k, { ...v, ...(by[k] || {}), name: v.name }]);
   for (const [k, v] of Object.entries(by)) if (!out.some(([x]) => x === k) && !['phases', 'smartmoney', 'manual'].includes(k)) out.push([k, v]);
   return out;
@@ -842,7 +848,7 @@ function setPiloto() {
     ${group(
       srow('Stop loss', s.sl.auto ? 'El stop exacto de cada señal.' : 'A un % fijo del precio de entrada.', seg('sl.auto', s.sl.auto, [[true, 'Estrategia'], [false, '%']])),
       s.sl.auto ? '' : srow('Stop loss %', 'Distancia desde la entrada, % del precio.', numin('sl.pct', s.sl.pct, '%')),
-      srow('Take profit', s.tp.auto ? 'Los TPs parciales de la estrategia; en Trail el resto sigue al trailing.' : 'Un solo objetivo a un % del precio.', seg('tp.auto', s.tp.auto, [[true, 'Estrategia'], [false, '%']])),
+      srow('Take profit', s.tp.auto ? 'Los TPs parciales de la estrategia.' : 'Un solo objetivo a un % del precio.', seg('tp.auto', s.tp.auto, [[true, 'Estrategia'], [false, '%']])),
       s.tp.auto ? '' : srow('Take profit %', 'Distancia desde la entrada, % del precio.', numin('tp.pct', s.tp.pct, '%')),
       srow('Break-even', s.be.mode === 'strategy' ? 'Cuando la estrategia mueve su stop a BE, el tuyo va a tu entrada.' : s.be.mode === 'off' ? 'El stop no se mueve a la entrada.' : 'Al avanzar el precio un %, o cuando la estrategia mueve su stop a BE (lo que llegue antes), el stop va a tu entrada.', seg('be.mode', s.be.mode, [['strategy', 'Estrategia'], ['percent', '%'], ['off', 'No']])),
       s.be.mode === 'percent' ? srow('Break-even al avanzar', '% del precio a favor que activa el BE.', numin('be.pct', s.be.pct, '%')) : '',

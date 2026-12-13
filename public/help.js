@@ -13,7 +13,7 @@
   // ------------------------------------------------------------------ Primeros pasos
   add('Primeros pasos', 'que-es', 'Qué es Neptune Client',
     'Ejecuta en tu propio servidor las señales de Price Action. No opera por su cuenta.',
-    `<p>Neptune Client recibe por un webhook firmado las señales de las estrategias (<b>NeptuneX Trail</b>, la <b>Estrategia 3K</b> y cualquier estrategia nueva que llegue con su nombre) y las ejecuta en <b>Bitunix</b>: la entrada, los take profits parciales, el break-even y el cierre.</p>
+    `<p>Neptune Client recibe por un webhook firmado las señales de las estrategias (<b>NeptuneX</b>, la <b>Estrategia 3K</b> y cualquier estrategia nueva que llegue con su nombre) y las ejecuta en <b>Bitunix</b>: la entrada, los take profits parciales, el break-even y el cierre.</p>
     <p><b>Neptune no decide nada</b>: solo abre lo que manda Price Action (o lo que abras tú a mano). La estrategia decide. Tú eliges el <b>% de la cuenta</b> por operación, cuántas <b>operaciones a la vez</b>, el <b>apalancamiento</b>, el <b>stop loss</b>, el <b>take profit</b> y el <b>break-even</b>. Cada una puede seguir a la estrategia o usar tu propio %.</p>
     <div class="h-grid3">
       <div class="h-card"><b>Tu VPS, tus claves</b><p>Las claves de Bitunix nunca salen de tu servidor.</p></div>
@@ -59,9 +59,8 @@
   add('Piloto automático', 'estrategias', 'Estrategias',
     'Neptune Client reconoce cada estrategia por el nombre que trae la señal.',
     `${table(['Estrategia', 'Cómo opera'], [
-      ['NeptuneX Trail', 'Entradas por tendencia, ruptura y compresión. Cobra parciales (TP1 y TP2) y deja correr el resto con un trailing stop: el resto lo cierra la estrategia.'],
+      ['NeptuneX', 'La estrategia principal (antes Big Cap, con lo mejor de Trail). Grandes y algunas altcoins líquidas (BTC, ETH, SOL, BNB, BCH, SUI, AVAX…): stop, varios take profits parciales y break-even al tocar el primero.'],
       ['Estrategia 3K', 'Un stop y un objetivo por setup.'],
-      ['Big Cap', 'Grandes y algunas altcoins líquidas (BTC, ETH, SOL, BNB, BCH, SUI, AVAX…): stop, varios take profits parciales y break-even al tocar el primero.'],
       ['Nuevas', 'Si llega una señal con un nombre de estrategia que no conoce, la registra como <b>nueva</b> y la sigue con tus mismos ajustes.'],
     ])}
     <p>En <b>Piloto automático › Estrategias</b> eliges cuáles quieres recibir: las tres vienen <b>encendidas</b>. Si apagas una, sus señales nuevas se bloquean en tu cliente y no se abren; las operaciones que ya tenía abiertas siguen hasta cerrarse. Las plazas de <b>operaciones a la vez</b> son una sola bolsa: las que deja libres la estrategia apagada las usan las demás. Ahí ves también cuántas señales envió cada una y cuándo llegó la última. En <b>Trading</b>, el resultado de cada una.</p>`);

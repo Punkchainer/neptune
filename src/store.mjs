@@ -20,7 +20,9 @@ export const DEFAULT_SETTINGS = {
   smart: { enabled: true, pct: 10 },
   // Which strategies' signals this client follows (2.3.0): all on by default; one turned off is blocked here (its new
   // signals are logged and not opened; trades already open keep following their strategy until they close).
-  follow: { neptunex: true, '3k': true, bigcap: true },
+  // 2.4.0: Big Cap became NeptuneX, the main strategy (its signals come as 'neptunex'): no 'bigcap' switch any more.
+  follow: { neptunex: true, '3k': true },
+  followV: 2, // 2 = the Big Cap switch became the NeptuneX one: see migrate()
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
   maxOpenV: 4, // 4 = the default became 12 (10 before, then 8, then 5): see migrate()
@@ -68,6 +70,15 @@ function migrate(old) {
   if (old.breakeven && !old.be) out.be = { mode: old.breakeven.enabled === false ? 'off' : 'strategy', pct: 1 };
   // the default went from strategy to percent (2026-12-09): a strategy saved before then was the old default
   if (old.beV !== 2) { if (!out.be || out.be.mode === 'strategy') out.be = { mode: 'percent', pct: Number(out.be?.pct) || 1 }; out.beV = 2; }
+  // Big Cap is NeptuneX now (2.4.0): what the user chose for Big Cap is what they get for NeptuneX, so whoever had
+  // Trail off and Big Cap on keeps receiving it
+  if (old.followV !== 2) {
+    const f = { ...(out.follow || {}) };
+    if ('bigcap' in f) f.neptunex = f.bigcap !== false;
+    delete f.bigcap;
+    out.follow = f;
+    out.followV = 2;
+  }
   const keep = new Set(Object.keys(DEFAULT_SETTINGS));
   return Object.fromEntries(Object.entries(out).filter(([k]) => keep.has(k)));
 }

@@ -1,5 +1,5 @@
 // Neptune Client · the autopilot engine.
-// It follows the strategies' signals (NeptuneX Trail, Estrategia 3K and any new one that
+// It follows the strategies' signals (NeptuneX, Estrategia 3K and any new one that
 // arrives with a `strategy` name). Each signal becomes, at most, ONE trade (keyed by its
 // setupId, never repeated):
 //   pending → a LIMIT entry at the signal's price (plus a tiny slippage margin), with its stop
@@ -34,7 +34,7 @@ export const LIMITS = {
 /** Trades open or pending at once: the user's setting (Ajustes › Tamaño y riesgo). */
 export const maxOpen = () => Math.min(LIMITS.maxOpenCap, Math.max(1, Math.round(Number(db.settings.maxOpen) || LIMITS.maxOpen)));
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX Trail', trail: 'NeptuneX Trail', '3k': 'Estrategia 3K', bigcap: 'Big Cap', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual' };
 /** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
 export const PREMIUM = new Set(['phases', 'smartmoney']);
 export const isPremium = (k) => PREMIUM.has(String(k || ''));
@@ -52,9 +52,9 @@ const creds = () => ({ apiKey: db.secrets.apiKey, apiSecret: db.secrets.apiSecre
 /** Smart Money has its own Bitunix account when both of its keys are saved. */
 export const smartOwn = () => Boolean(db.secrets.smApiKey && db.secrets.smApiSecret);
 const smartCreds = () => ({ apiKey: db.secrets.smApiKey, apiSecret: db.secrets.smApiSecret });
-/** Does this client follow the strategy's signals? (settings.follow; 'trail' is NeptuneX Trail; a new strategy: yes) */
+/** Does this client follow the strategy's signals? (settings.follow; 'trail' and 'bigcap' are NeptuneX; a new strategy: yes) */
 export const follows = (k) => {
-  const key = k === 'trail' ? 'neptunex' : k;
+  const key = k === 'trail' || k === 'bigcap' ? 'neptunex' : k;
   return db.settings.follow?.[key] !== false;
 };
 

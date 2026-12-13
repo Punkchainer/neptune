@@ -1,4 +1,4 @@
-// Neptune Client (open source, MIT): receives the strategies' signals (NeptuneX Trail,
+// Neptune Client (open source, MIT): receives the strategies' signals (NeptuneX,
 // Estrategia 3K and new ones) on your VPS, follows them in autopilot on Bitunix (simulated or
 // real), serves the dashboard and the assistant (any OpenAI-compatible LLM). Node 20+, no dependencies.
 import http from 'node:http';
@@ -344,7 +344,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (req.method === 'POST' && p === '/api/test-setup') {
-      // A fake NeptuneX Trail signal on BTC to see the whole flow (simulation only).
+      // A fake NeptuneX signal on BTC to see the whole flow (simulation only).
       if (db.settings.mode !== 'paper') return send(res, 400, { error: 'La prueba solo funciona en simulación.' });
       const price = (await bitunix.prices(['BTCUSDT'])).BTCUSDT;
       const side = Math.random() > 0.5 ? 'LONG' : 'SHORT';
