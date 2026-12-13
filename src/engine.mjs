@@ -404,6 +404,18 @@ const priceOf = async (t) => (await bitunix.prices([t.symbol]))[t.symbol] ?? t.l
 
 /** The strategy closed its trade: the autopilot closes what is left (or cancels the entry). */
 export async function onSignalClose(d) {
+  // A cancelled signal (2.6.1) only ever touches the very trade it opened: matched by its setupId, never by pair and
+  // side, so a cancel for an order this client already dropped can't close another live trade on the same coin.
+  if (d.cancelled === true && d.setupId) {
+    const own = db.trades.find((x) => ['open', 'pending'].includes(x.status) && x.setupId === String(d.setupId));
+    if (!own) return log('info', `${String(d.pair || d.symbol || '')}: señal cancelada, pero no tengo esa operación abierta (nada que hacer).`);
+    try {
+      if (own.status === 'pending') return await cancelPending(own, 'la señal se canceló');
+      return await closeRest(own, await priceOf(own), 'señal cancelada');
+    } catch (e) {
+      return log('error', `${own.symbol}: no pude cancelar (${e.message}).`);
+    }
+  }
   const t = findTrade(d);
   if (!t) return;
   try {
