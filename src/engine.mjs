@@ -25,7 +25,8 @@ export const LIMITS = {
   maxOpen: 12, // default trades open or pending at once (the user's setting, 1–maxOpenCap)
   maxOpenCap: 20,
   maxAgeSec: 180, // older signals are ignored
-  entryExpiryMin: 15, // an entry limit not filled by then is cancelled
+  entryExpiryMin: 15, // an entry limit not filled by then is cancelled (unless the signal gives its own: expiresAt)
+  maxEntryExpiryH: 48, // the longest a signal may keep its entry limit waiting (2.5.0)
   slipPct: 0.1, // the entry may fill up to this % worse than the strategy's price
   beOffsetPct: 0.05, // break-even = entry + this % (fees)
   maxDailyLossPct: 0, // % of the balance lost today that pauses new entries; 0 = off (PunkChainer, 2026-12-11)
@@ -34,7 +35,7 @@ export const LIMITS = {
 /** Trades open or pending at once: the user's setting (Ajustes › Tamaño y riesgo). */
 export const maxOpen = () => Math.min(LIMITS.maxOpenCap, Math.max(1, Math.round(Number(db.settings.maxOpen) || LIMITS.maxOpen)));
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', punk: 'Punk' };
 /** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
 export const PREMIUM = new Set(['phases', 'smartmoney']);
 export const isPremium = (k) => PREMIUM.has(String(k || ''));
@@ -52,9 +53,9 @@ const creds = () => ({ apiKey: db.secrets.apiKey, apiSecret: db.secrets.apiSecre
 /** Smart Money has its own Bitunix account when both of its keys are saved. */
 export const smartOwn = () => Boolean(db.secrets.smApiKey && db.secrets.smApiSecret);
 const smartCreds = () => ({ apiKey: db.secrets.smApiKey, apiSecret: db.secrets.smApiSecret });
-/** Does this client follow the strategy's signals? (settings.follow; 'trail' and 'bigcap' are NeptuneX; a new strategy: yes) */
+/** Does this client follow the strategy's signals? (settings.follow; 'trail', 'bigcap' and 'neptunex-ia' are NeptuneX; a new strategy: yes) */
 export const follows = (k) => {
-  const key = k === 'trail' || k === 'bigcap' ? 'neptunex' : k;
+  const key = k === 'trail' || k === 'bigcap' || k === 'neptunex-ia' ? 'neptunex' : k;
   return db.settings.follow?.[key] !== false;
 };
 
@@ -253,6 +254,18 @@ export async function onSignalOpen(raw) {
   }
 }
 
+/**
+ * When an entry limit not filled is cancelled: the signal's own expiresAt (2.5.0; NeptuneX IA leaves its 1h limits
+ * waiting for hours, and cancels them itself when they stop being valid), never more than maxEntryExpiryH; else 15 min.
+ */
+function expiryOf(d) {
+  const now = Date.now();
+  const raw = d.expiresAt;
+  const at = typeof raw === 'number' ? raw : typeof raw === 'string' ? Date.parse(raw) : NaN;
+  if (Number.isFinite(at) && at > now + 60_000) return Math.min(at, now + LIMITS.maxEntryExpiryH * 3_600_000);
+  return now + LIMITS.entryExpiryMin * 60_000;
+}
+
 async function openTrade(d, s) {
   let pair, price;
   try {
@@ -320,7 +333,7 @@ async function openTrade(d, s) {
     fills: [],
     status: 'pending',
     createdAt: Date.now(),
-    expiresAt: Date.now() + LIMITS.entryExpiryMin * 60_000,
+    expiresAt: expiryOf(d),
     openedAt: Date.now(),
     priceDecimals: pair.priceDecimals,
     qtyDecimals: pair.qtyDecimals,

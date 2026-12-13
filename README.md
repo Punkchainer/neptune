@@ -352,6 +352,7 @@ La Plataforma envía `POST /webhook` con JSON y estas cabeceras:
 
 - `kind`: `open`, `tp` (con `n`), `be` o `close`. El formato antiguo de la Estrategia 3K (`status: "open"` / `"closed"`, `pair`, `tp`) también vale.
 - `strategy`: `neptunex` (NeptuneX; antes `bigcap`), `3k` o el nombre de una estrategia nueva. Sin él, se deduce del formato.
+- `expiresAt` (apertura, opcional, 2.5.0): hasta cuándo (ms) puede esperar su orden límite de entrada, como mucho 48 h; sin él, 15 minutos. Una señal `close` con `cancelled: true` cancela la orden límite aún no llenada.
 - `share`: el % del tamaño inicial que cierra cada TP. Si los TPs suman 100 %, el último es el objetivo final; si no, el resto lo cierra la estrategia con `close`.
 - Los avisos `tp`, `be` y `close` se emparejan por `setupId` o, si no viene, por par y lado. Los avisos con un `id` ya recibido se ignoran.
 

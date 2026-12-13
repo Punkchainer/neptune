@@ -59,7 +59,7 @@
   add('Piloto automático', 'estrategias', 'Estrategias',
     'Neptune Client reconoce cada estrategia por el nombre que trae la señal.',
     `${table(['Estrategia', 'Cómo opera'], [
-      ['NeptuneX', 'La estrategia principal (antes Big Cap, con lo mejor de Trail). Grandes y algunas altcoins líquidas (BTC, ETH, SOL, BNB, BCH, SUI, AVAX…): stop, varios take profits parciales y break-even al tocar el primero.'],
+      ['NeptuneX', 'La estrategia principal: la IA de NeptuneX busca cada hora entradas de 1H a favor de la estructura de 4H (Smart Money Concepts: FVG, order blocks, liquidez) hasta tener unas 10 vivas. Deja una orden límite en tu cuenta con su stop y sus objetivos; cada hora revisa las que aún no se han llenado y cancela las que dejan de ser válidas.'],
       ['Estrategia 3K', 'Un stop y un objetivo por setup.'],
       ['Nuevas', 'Si llega una señal con un nombre de estrategia que no conoce, la registra como <b>nueva</b> y la sigue con tus mismos ajustes.'],
     ])}
