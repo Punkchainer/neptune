@@ -53,7 +53,7 @@
       ['Entrada', 'Pone una orden <b>limit</b> en el precio de la estrategia (con un 0,1 % de margen para que entre en mercados rápidos), con su stop y, si lo hay, su objetivo final en Bitunix. Si no se llena en 15 minutos, se cancela.'],
       ['TP parcial', 'Los TPs de la estrategia están puestos como órdenes limit reduce-only, cada uno con su % del tamaño. Si la estrategia cobra un TP y el tuyo aún no se llenó, lo cobra a mercado.'],
       ['Break-even', 'Si tu break-even es el de la estrategia o por %, mueve tu stop a <b>tu</b> entrada más un 0,05 % de comisiones. Si el precio ya pasó ese nivel, cierra a mercado.'],
-      ['TP1', 'Al cobrar el TP1, si tienes <b>Doblar en TP1</b>, entra otra vez tu tamaño inicial a mercado; y si tienes <b>Break-even en TP1</b>, el stop pasa a la entrada media (más comisiones). Si el precio vuelve, la parte añadida sale a cero y el TP1 queda cobrado. Los dos se apagan en Ajustes › Salidas, y con «sin break-even» no se mueve el stop.'],
+      ['TP1', 'Al cobrar el TP1, si tienes <b>Break-even en TP1</b>, el stop pasa a la entrada (más comisiones): desde ahí la operación ya no puede cerrar en pérdida. Se apaga en Ajustes › Salidas, y con «sin break-even» no se mueve el stop.'],
       ['Cierre', 'Cierra lo que quede a mercado (o cancela la entrada si aún no se llenó).'],
     ]));
 

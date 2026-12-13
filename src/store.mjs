@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   be: { mode: 'percent', pct: 1 }, // percent (stop to entry once the price moved pct %) | strategy | off
   // At TP1 (2.6.0, PunkChainer 2026-12-13): stop to break-even on the trade's average entry, and add the starting size
   // again at market (the winner doubles; the added part rides to the final target or the strategy's close).
-  tp1: { be: true, add: true },
+  tp1: { be: true, add: false },
   beV: 2, // 2 = the default became percent (strategy before): see migrate()
   // Assistant (any OpenAI-compatible API: OpenAI, OpenRouter, Ollama, vLLM, SGLang…). The key lives in secrets.
   llm: { baseUrl: '', model: '' },

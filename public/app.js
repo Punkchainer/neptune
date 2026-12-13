@@ -853,7 +853,6 @@ function setPiloto() {
       srow('Break-even', s.be.mode === 'strategy' ? 'Cuando la estrategia mueve su stop a BE, el tuyo va a tu entrada.' : s.be.mode === 'off' ? 'El stop no se mueve a la entrada.' : 'Al avanzar el precio un %, o cuando la estrategia mueve su stop a BE (lo que llegue antes), el stop va a tu entrada.', seg('be.mode', s.be.mode, [['strategy', 'Estrategia'], ['percent', '%'], ['off', 'No']])),
       s.be.mode === 'percent' ? srow('Break-even al avanzar', '% del precio a favor que activa el BE.', numin('be.pct', s.be.pct, '%')) : '',
       srow('Break-even en TP1', 'Al cobrar el TP1, el stop pasa a la entrada media.', sw(s.tp1?.be !== false, 'tp1.be')),
-      srow('Doblar en TP1', 'Al cobrar el TP1, entra otra vez el tamaño inicial a mercado (con el stop en break-even).', sw(s.tp1?.add !== false, 'tp1.add')),
     )}
     <div class="set-sec">Estrategias</div>
     ${group(...followList(strategies).map(([k, v]) => {

@@ -453,7 +453,8 @@ export async function onSignalTp(d) {
 }
 
 /**
- * TP1 reached (2.6.0, settings.tp1): add the starting size again at market and move the stop to break-even on the
+ * TP1 reached (settings.tp1): the stop moves to break-even (2.6.2: no more doubling at TP1; the add-on code is off).
+ * Before 2.6.2 it also added the starting size again at market and moved the stop to break-even on the
  * new average entry. If the price comes back, the added part leaves at zero and TP1's profit stays banked; the added
  * part rides to the final target (or the strategy's close). Once per trade; an add-on that fails still gets the BE.
  */
@@ -462,7 +463,9 @@ async function atTp1(t, price) {
   saveTrades();
   const rule = db.settings.tp1 || {};
   // the add-on is the user's own size for this trade (their % or fixed USDT, their leverage), only with its switch on
-  if (rule.add === true) {
+  // 2.6.2: doubling at TP1 is gone (the owner, 2026-12-13: "eliminamos la técnica de meterle el doble en TP1");
+  // only the break-even stays. The add-on below never runs.
+  if (false && rule.add === true) {
     const add = floor(t.qty, t.qtyDecimals);
     if (add >= (t.minQty || 0) && price > 0) {
       try {
