@@ -864,7 +864,7 @@ function setPiloto() {
     <div class="set-sec">Monedas de NeptuneX</div>
     ${group(...(S.coinGroups || []).map((g) => {
       const gs = s.groups?.[g.key] || { on: true, fixed: false, lev: 10 };
-      const coins = g.coins.length ? g.coins.join(', ') : 'Cualquier moneda que no esté en otro grupo.';
+      const coins = g.coins.join(', ');
       if (gs.on === false) return srow(esc(g.name), `Apagado: NeptuneX no abre sus monedas. ${esc(coins)}`, sw(false, `groups.${g.key}.on`));
       const lev = gs.fixed ? `apalancamiento fijo ${gs.lev}x` : 'apalancamiento general';
       return srow(esc(g.name), `${esc(coins)} · ${lev}`, `<span class="grp-r">${seg(`groups.${g.key}.fixed`, Boolean(gs.fixed), [[false, 'General'], [true, 'Fijo']])}${gs.fixed ? numin(`groups.${g.key}.lev`, gs.lev, 'x') : ''}${sw(true, `groups.${g.key}.on`)}</span>`);

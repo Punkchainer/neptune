@@ -8,13 +8,13 @@ export const COIN_GROUPS = [
   { key: 'memes', name: 'Memes', coins: ['1000PEPE', 'WIF', 'FARTCOIN', 'DOGE'] },
   { key: 'acciones', name: 'Acciones', coins: ['NVDA', 'TSLA', 'SAMSUNG', 'AAPL', 'MSTR', 'SKHYNIX', 'AMD', 'MSFT', 'HYUNDAI', 'INTC', 'SPCX',
     'SNDK', 'MU', 'CRCL', 'GOOGL', 'META', 'MRVL', 'ORCL', 'BABA', 'NFLX', 'GLW', 'IBM', 'DIS', 'CRM', 'MCD'] },
-  { key: 'otras', name: 'Otras', coins: [] }, // every coin not in a group above
 ];
 
-/** The group a coin (or pair) belongs to. */
+/** The group a coin (or pair) belongs to; null for a coin outside NeptuneX's lists (2.7.1, PunkChainer: "las monedas son
+ * estas que estamos trabajando": no "Otras" group; such a coin keeps the general settings). */
 export function groupOf(coinOrPair) {
   const c = String(coinOrPair || '').toUpperCase().replace(/(USDT|USDC|USD)$/, '');
-  return (COIN_GROUPS.find((g) => g.coins.includes(c)) || COIN_GROUPS.at(-1)).key;
+  return COIN_GROUPS.find((g) => g.coins.includes(c))?.key ?? null;
 }
 
 export const groupName = (key) => COIN_GROUPS.find((g) => g.key === key)?.name || key;
