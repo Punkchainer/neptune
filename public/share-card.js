@@ -1,5 +1,5 @@
 /*
- * NeptuneX share card: a black banner in the style of neptunex.ai (neural planet, the NeptuneX
+ * NeptuneX share card: a black banner with minimal white trading candles in the background, the NeptuneX
  * wordmark) with the trade's ROI, and a QR code to https://priceaction.ai.
  * No dependencies; the same file runs in the NeptuneX web app and in Neptune Client.
  *
@@ -17,13 +17,14 @@
     en: { long: 'Long', short: 'Short', entry: 'Entry price', last: 'Last price', exit: 'Exit price', closedTag: 'Closed', share: 'Share', save: 'Download', copy: 'Copy image', copied: 'Image copied', close: 'Close', title: 'Share trade', text: 'My trade with NeptuneX' },
     es: { long: 'Long', short: 'Short', entry: 'Precio de entrada', last: '\u00daltimo precio', exit: 'Precio de salida', closedTag: 'Cerrada', share: 'Compartir', save: 'Descargar', copy: 'Copiar imagen', copied: 'Imagen copiada', close: 'Cerrar', title: 'Compartir operaci\u00f3n', text: 'Mi operaci\u00f3n con NeptuneX' },
   };
-  const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const FONT = '"Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
   const UP = '#34d399', DOWN = '#f87171';
-  const W = 1080, H = 1260, PAD = 72, SPLIT = 900;
+  const W = 1200, H = 1260, PAD = 72, SPLIT = 900;  // a bit wider (user, 2026-12-14)
 
   const img = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   let brand = null;
-  const loadBrand = () => (brand ||= Promise.all([img(BASE + 'brand/neptunex-mark.svg'), img(BASE + 'brand/neptunex-wordmark.png')]));
+  const loadBrand = () => (brand ||= Promise.all([img(BASE + 'brand/neptunex-mark.svg?v=5'), img(BASE + 'brand/neptunex-wordmark.png')]));
+  const SITE = 'priceaction.ai';
 
   const fmtPrice = (v) => {
     const n = Number(v);
@@ -38,72 +39,48 @@
     return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;
   };
 
-  /* The neural planet of neptunex.ai, drawn still: nodes on a sphere linked to their neighbours, a
-     tilted ring of neurons, and a few fired neurons. */
-  function planet(ctx, X, Y, R) {
-    let s = 7;
+  /* White trading candles, minimal, with an elegant soft shadow (user, 2026-12-14: "una blanca minimalista como velas
+     de trading con efecto de sombra elegante"): a rising run of white candlesticks on the right, the bearish ones
+     outlined, each casting a blurred shadow down and to the left, over a faint floor line. Seeded, so every card is
+     the same. */
+  function candles(ctx, X0, X1, YT, YB) {
+    let s = 23;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const N = 260, P = [], golden = Math.PI * (3 - Math.sqrt(5));
+    const N = 13, step = (X1 - X0) / N, bw = step * 0.46;
+    // a rising path with pullbacks, as closes from 0 (bottom) to 1 (top)
+    const c = [0.08];
+    for (let i = 1; i <= N; i++) c.push(Math.min(0.96, Math.max(0.04, c[i - 1] + (rnd() < 0.68 ? 1 : -0.85) * (0.04 + rnd() * 0.09))));
+    const y = (v) => YB - v * (YB - YT);
+    const bars = [];
     for (let i = 0; i < N; i++) {
-      const y = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(1 - y * y), th = golden * i, k = 0.985 + rnd() * 0.03;
-      P.push([Math.cos(th) * rad * k, y * k, Math.sin(th) * rad * k]);
+      const o = c[i], cl = c[i + 1], hi = Math.max(o, cl) + 0.01 + rnd() * 0.05, lo = Math.min(o, cl) - 0.01 - rnd() * 0.05;
+      bars.push({ x: X0 + step * (i + 0.5), o, cl, hi, lo, a: 0.35 + 0.65 * (i / (N - 1)) });
     }
-    const E = [], seen = new Set();
-    P.forEach((a, i) => {
-      P.map((b, j) => [j, (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2])
-        .filter(([j]) => j !== i).sort((x, y) => x[1] - y[1]).slice(0, 3)
-        .forEach(([j]) => { const key = i < j ? i + '-' + j : j + '-' + i; if (!seen.has(key)) { seen.add(key); E.push([i, j]); } });
-    });
-    const ringStart = P.length, RING = [], strands = [1.42, 1.55, 1.68], per = 130;
-    strands.forEach((rho, si) => { for (let j = 0; j < per; j++) { RING.push([rho + (rnd() - 0.5) * 0.03, (j / per) * Math.PI * 2 + si * 0.05]); P.push(null); } });
-    for (let si = 0; si < strands.length; si++) for (let j = 0; j < per; j++) {
-      const a = ringStart + si * per + j;
-      E.push([a, ringStart + si * per + ((j + 1) % per)]);
-      if (si < strands.length - 1 && j % 4 === si) E.push([a, ringStart + (si + 1) * per + j]);
-    }
-    const t = 2.4, ay = t * 0.12, ax = 0.4;
-    const cyA = Math.cos(ay), syA = Math.sin(ay), cxA = Math.cos(ax), sxA = Math.sin(ax);
-    const Dd = 3.2, ct = Math.cos(-0.32), st = Math.sin(-0.32);
-    const sx = [], sy = [], sd = [];
-    for (let i = 0; i < P.length; i++) {
-      let x1, y0, z1;
-      if (i >= ringStart) {
-        const [rho, phi] = RING[i - ringStart], a = phi + t * 0.16, px = Math.cos(a) * rho;
-        x1 = px * ct; y0 = px * st; z1 = Math.sin(a) * rho;
+    const draw = (b, shadow) => {
+      const x = b.x, top = y(Math.max(b.o, b.cl)), bot = y(Math.min(b.o, b.cl)), h = Math.max(4, bot - top), up = b.cl >= b.o;
+      ctx.save();
+      if (shadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0)';
+        ctx.fillStyle = `rgba(255,255,255,${(0.05 * b.a).toFixed(3)})`;
+        ctx.filter = 'blur(14px)';
+        ctx.translate(-18, 26);
       } else {
-        const [x0, yy, z0] = P[i];
-        x1 = x0 * cyA + z0 * syA; z1 = -x0 * syA + z0 * cyA; y0 = yy;
+        ctx.shadowColor = `rgba(255,255,255,${(0.28 * b.a).toFixed(3)})`; ctx.shadowBlur = 28;
+        ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
       }
-      const y2 = y0 * cxA - z1 * sxA, z2 = y0 * sxA + z1 * cxA, k = Dd / (Dd - z2);
-      sx[i] = X + x1 * R * k; sy[i] = Y + y2 * R * k;
-      sd[i] = Math.max(0, Math.min(1, (z2 / (i >= ringStart ? 1.7 : 1) + 1) / 2));
-    }
-    const rim = ctx.createRadialGradient(X, Y, R * 0.55, X, Y, R * 1.15);
-    rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(0.8, 'rgba(255,255,255,0.035)'); rim.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(X, Y, R * 1.15, 0, Math.PI * 2); ctx.fill();
-    for (let band = 0; band < 4; band++) {
-      ctx.beginPath();
-      for (const [a, b] of E) {
-        if (Math.min(3, Math.floor(((sd[a] + sd[b]) / 2) * 4)) !== band) continue;
-        ctx.moveTo(sx[a], sy[a]); ctx.lineTo(sx[b], sy[b]);
-      }
-      ctx.strokeStyle = `rgba(255,255,255,${(0.05 + band * 0.045).toFixed(3)})`;
-      ctx.lineWidth = 1 + band * 0.3;
-      ctx.stroke();
-    }
-    const fired = new Set();
-    for (let k = 0; k < 16; k++) fired.add(Math.floor(rnd() * P.length));
-    for (let i = 0; i < P.length; i++) {
-      const d = sd[i], fl = fired.has(i) ? 1 : 0;
-      if (fl) {
-        const g = ctx.createRadialGradient(sx[i], sy[i], 0, sx[i], sy[i], 26 * (0.5 + d));
-        g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx[i], sy[i], 26 * (0.5 + d), 0, Math.PI * 2); ctx.fill();
-      }
-      const al = Math.min(1, 0.18 + 0.5 * d + fl * 0.3), sz = 1.6 + 2.4 * d + fl * 1.6;
-      ctx.fillStyle = `rgba(255,255,255,${al.toFixed(3)})`;
-      ctx.fillRect(sx[i] - sz / 2, sy[i] - sz / 2, sz, sz);
-    }
+      const col = shadow ? ctx.fillStyle : `rgba(255,255,255,${b.a.toFixed(3)})`;
+      ctx.fillStyle = col; ctx.strokeStyle = col;
+      ctx.fillRect(x - 1.25, y(b.hi), 2.5, y(b.lo) - y(b.hi));
+      if (up || shadow) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - bw / 2, top, bw, h, 3) : ctx.rect(x - bw / 2, top, bw, h); ctx.fill(); }
+      else { ctx.fillStyle = '#000'; ctx.fillRect(x - bw / 2, top, bw, h); ctx.lineWidth = 2.5; ctx.strokeRect(x - bw / 2 + 1.25, top + 1.25, bw - 2.5, h - 2.5); }
+      ctx.restore();
+    };
+    bars.forEach((b) => draw(b, true));
+    // floor: a hairline fading out to both sides, and the candles' reflection on it
+    const fl = ctx.createLinearGradient(X0 - 60, 0, X1 + 60, 0);
+    fl.addColorStop(0, 'rgba(255,255,255,0)'); fl.addColorStop(0.5, 'rgba(255,255,255,0.18)'); fl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fl; ctx.fillRect(X0 - 60, YB + 40, X1 - X0 + 120, 1.5);
+    bars.forEach((b) => draw(b, false));
   }
 
   function fitFont(ctx, text, weight, size, max) {
@@ -113,19 +90,19 @@
 
   async function render(o) {
     const L = T[o.lang] || T.en;
-    try { await Promise.all([document.fonts?.load(`600 40px Inter`), document.fonts?.load(`400 40px Inter`)]); } catch {}
-    const [, word] = await loadBrand();
+    try { await Promise.all([document.fonts?.load(`600 40px "Geist Variable"`), document.fonts?.load(`400 40px "Geist Variable"`)]); } catch {}
+    const [mark, word] = await loadBrand();
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     ctx.textBaseline = 'alphabetic';
 
-    // background: black, as neptunex.ai, with the neural planet on the right
+    // background: black, with the white candles on the right
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, SPLIT); ctx.clip();
-    planet(ctx, 820, 430, 265);
-    const fade = ctx.createLinearGradient(0, 0, 760, 0);
+    candles(ctx, 600, 1150, 150, 760);
+    const fade = ctx.createLinearGradient(0, 0, 860, 0);
     fade.addColorStop(0, 'rgba(0,0,0,0.92)'); fade.addColorStop(0.55, 'rgba(0,0,0,0.6)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = fade; ctx.fillRect(0, 0, W, SPLIT);
     const low = ctx.createLinearGradient(0, SPLIT - 220, 0, SPLIT);
@@ -133,10 +110,19 @@
     ctx.fillStyle = low; ctx.fillRect(0, SPLIT - 220, W, 220);
     ctx.restore();
 
-    // the NeptuneX wordmark, big (no planet)
-    const LH = 62;
-    if (word) ctx.drawImage(word, PAD, 72, LH * (1594 / 368), LH);
-    else { ctx.font = `600 64px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('NeptuneX', PAD, 128); }
+    // Neptune's planet on the left, then the NeptuneX wordmark (user, 2026-12-14: "el planeta de neptune elegante a la
+    // izquierda"; no glow): the planet, a hairline and the wordmark, both on one optical centre line.
+    const LH = 54, MH = 84, top = 60, mid = top + MH / 2;
+    let wx = PAD;
+    if (mark) {
+      const mw = MH * (1550 / 1342);
+      ctx.drawImage(mark, PAD, top, mw, MH);
+      wx = PAD + mw + 26;
+      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(wx, mid - 26, 2, 52);
+      wx += 26;
+    }
+    if (word) ctx.drawImage(word, wx, mid - LH / 2, LH * (1594 / 368), LH);
+    else { ctx.font = `600 56px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('NeptuneX', wx, mid + 20); }
 
     // symbol | side leverage
     const up = Number(o.roi) >= 0, tone = up ? UP : DOWN;
@@ -185,7 +171,9 @@
     // the tagline, in English in every language
     ctx.font = `600 44px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('AI Trading', PAD, 1010);
     ctx.font = `400 30px ${FONT}`; ctx.fillStyle = '#a1a1a1'; ctx.fillText('The Future of Trading is Today', PAD, 1056);
-    ctx.font = `400 30px ${FONT}`; ctx.fillStyle = '#8a8a8a'; ctx.fillText(fmtDate(o.at), PAD, 1150);
+    ctx.font = `400 28px ${FONT}`; ctx.fillStyle = '#8a8a8a'; ctx.fillText(fmtDate(o.at), PAD, 1196);
+    // the site, always written out (user, 2026-12-14: "debes poner priceaction.ai")
+    ctx.font = `600 38px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(SITE, PAD, 1140);
 
     const rows = QR.split(','), n = rows.length, box = 236, qx = W - PAD - box, qy = 960, q = 16;
     ctx.fillStyle = '#fff';
@@ -199,7 +187,7 @@
   const CSS = `
   .nxs{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:${FONT};animation:nxs-in .15s ease-out}
   @keyframes nxs-in{from{opacity:0}to{opacity:1}}
-  .nxs-box{position:relative;display:flex;flex-direction:column;gap:14px;width:min(440px,100%);max-height:100%;padding:16px;background:#0b0b0b;border:1px solid rgba(255,255,255,.1);border-radius:24px;color:#fff}
+  .nxs-box{position:relative;display:flex;flex-direction:column;gap:14px;width:min(500px,100%);max-height:100%;padding:16px;background:#0b0b0b;border:1px solid rgba(255,255,255,.1);border-radius:24px;color:#fff}
   .nxs-h{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#d4d4d4}
   .nxs-x{width:32px;height:32px;border:0;border-radius:99px;background:#1c1c1c;color:#fff;font-size:18px;line-height:1;cursor:pointer}
   .nxs-x:hover{background:#2a2a2a}
@@ -243,8 +231,25 @@
     const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       btn(L.share, async () => { try { await navigator.share({ files: [file] }); } catch {} }, true);
+      btn(L.save, download, false);
+    } else if (typeof o.upload === 'function') {
+      // the Android app (a WebView): no Web Share and no blob downloads. The card is uploaded and its link opened;
+      // the app hands it to the phone's browser, which shows it with Share and Download (o.upload -> /share/<token>)
+      let up = null;
+      const go = (mode) => async () => {
+        note.textContent = '\u2026';
+        try {
+          up ||= o.upload(blob);
+          const token = await up;
+          note.textContent = '';
+          location.href = `/share/${encodeURIComponent(token)}.png?go=${mode}`;
+        } catch (e) { up = null; note.textContent = String((e && e.message) || e); }
+      };
+      btn(L.share, go('page'), true);
+      btn(L.save, go('dl'), false);
+    } else {
+      btn(L.save, download, true);
     }
-    btn(L.save, download, !act.children.length);
     if (window.isSecureContext && navigator.clipboard && window.ClipboardItem) {
       btn(L.copy, async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); note.textContent = L.copied; } catch (e) { note.textContent = String(e.message || e); } });
     }

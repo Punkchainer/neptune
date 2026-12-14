@@ -861,6 +861,15 @@ function setPiloto() {
       return srow(esc(v.name), on ? seen : 'Desactivada: sus señales nuevas no se abren.', sw(on, `follow.${k}`));
     }))}
     <p class="hint">Elige qué estrategias quieres recibir: las apagadas se bloquean aquí y sus señales nuevas no se abren (las operaciones ya abiertas siguen hasta cerrarse). Si llega una estrategia nueva, se sigue con estos mismos ajustes.</p>
+    <div class="set-sec">Monedas de NeptuneX</div>
+    ${group(...(S.coinGroups || []).map((g) => {
+      const gs = s.groups?.[g.key] || { on: true, fixed: false, lev: 10 };
+      const coins = g.coins.length ? g.coins.join(', ') : 'Cualquier moneda que no esté en otro grupo.';
+      if (gs.on === false) return srow(esc(g.name), `Apagado: NeptuneX no abre sus monedas. ${esc(coins)}`, sw(false, `groups.${g.key}.on`));
+      const lev = gs.fixed ? `apalancamiento fijo ${gs.lev}x` : 'apalancamiento general';
+      return srow(esc(g.name), `${esc(coins)} · ${lev}`, `<span class="grp-r">${seg(`groups.${g.key}.fixed`, Boolean(gs.fixed), [[false, 'General'], [true, 'Fijo']])}${gs.fixed ? numin(`groups.${g.key}.lev`, gs.lev, 'x') : ''}${sw(true, `groups.${g.key}.on`)}</span>`);
+    }))}
+    <p class="hint">Solo para las señales de NeptuneX: apaga un grupo para no operar sus monedas, o dale su propio apalancamiento (Fijo). «General» usa el apalancamiento de Tamaño y riesgo. Las operaciones ya abiertas no cambian.</p>
     <div class="set-sec">Seguridad fija</div>
     ${group(
       L.maxDailyLossPct > 0 ? srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)) : '',

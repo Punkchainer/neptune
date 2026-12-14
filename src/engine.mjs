@@ -11,6 +11,7 @@
 //   closed / cancelled.
 // 'paper' simulates every fill on live Bitunix prices; 'real' places the orders on the user's
 // Bitunix account (stop and target live on the exchange even if the client stops).
+import { groupOf, groupName, isNeptunexStrategy } from './groups.mjs';
 import { referralOk } from './referral.mjs';
 import crypto from 'node:crypto';
 import { bitunix } from './bitunix.mjs';
@@ -236,6 +237,9 @@ export async function onSignalOpen(raw) {
   if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. ${follows(d.strategy) ? 'El piloto automático la sigue.' : 'La tienes desactivada en tus ajustes.'}`);
   const s = db.settings;
   if (!d.manual && !follows(d.strategy)) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, has desactivado esta estrategia en tus ajustes.`, { setupId: d.setupId });
+  // NeptuneX's coin groups (2.7.0): a group switched off does not open its coins
+  if (!d.manual && isNeptunexStrategy(d.strategy) && s.groups?.[groupOf(d.coin)]?.on === false)
+    return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, tienes apagado el grupo ${groupName(groupOf(d.coin))}.`, { setupId: d.setupId });
   const busy = inflight.has(d.setupId) ? 'ya recibida (no se repite)' : inflight.has(d.pair) ? `ya hay una operación activa en ${d.pair}` : null;
   if (busy) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${busy}.`, { setupId: d.setupId });
   // reserve the slot BEFORE any await: refuse() waits for the balance (Bitunix), and signals that arrived meanwhile
@@ -284,7 +288,10 @@ async function openTrade(d, s) {
   if (tp !== null && (long ? !(tp > entry) : !(tp < entry))) return log('skip', `${d.pair}: el objetivo no está del lado correcto.`);
   if (long ? price <= sl || (tp && price >= tp) : price >= sl || (tp && price <= tp)) return log('skip', `${d.pair}: el precio ya está fuera de la operación.`);
 
-  const lev = Math.max(1, Math.min(Math.round(s.leverage.auto ? Number(d.leverage) || s.leverage.value : s.leverage.value), pair.maxLeverage));
+  // NeptuneX's coin groups (2.7.0): a group with its own fixed leverage uses it; else the general setting
+  const g = !d.manual && isNeptunexStrategy(d.strategy) ? s.groups?.[groupOf(d.coin)] : null;
+  const want = g?.fixed && Number(g.lev) > 0 ? Number(g.lev) : s.leverage.auto ? Number(d.leverage) || s.leverage.value : s.leverage.value;
+  const lev = Math.max(1, Math.min(Math.round(want), pair.maxLeverage));
   const account = accountFor(d.strategy);
   const balance = await balanceNow(s, account);
   // Smart Money: its own % of the account it trades on; the others: the user's size (% or fixed USDT)

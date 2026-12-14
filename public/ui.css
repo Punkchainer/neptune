@@ -661,3 +661,15 @@ span.think-tog { cursor: default; }
   .mt-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .mt-px { font-size: 22px; }
 }
+
+/* NeptuneX coin groups (2.7.0): General / Fijo, the leverage and the switch on one line */
+.grp-r { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.grp-r .sin-wrap .sin { width: 84px; }
+@media (max-width: 640px) {
+  .srow:has(.grp-r) { flex-direction: column; align-items: stretch; gap: 10px; }
+  .srow:has(.grp-r) .srow-r { max-width: none; width: 100%; }
+  .grp-r { width: 100%; flex-wrap: nowrap; justify-content: flex-start; }
+  .grp-r .switch { margin-left: auto; }
+  .grp-r .sin-wrap { width: auto; }
+  .grp-r .sin-wrap .sin { width: 72px; }
+}

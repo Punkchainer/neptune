@@ -1,6 +1,7 @@
 // Neptune Client (open source, MIT): receives the strategies' signals (NeptuneX,
 // Estrategia 3K and new ones) on your VPS, follows them in autopilot on Bitunix (simulated or
 // real), serves the dashboard and the assistant (any OpenAI-compatible LLM). Node 20+, no dependencies.
+import { COIN_GROUPS } from './groups.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -110,6 +111,7 @@ function snapshot() {
     telegram: telegramPublic(),
     referral: referralPublic(),
     limits: LIMITS,
+    coinGroups: COIN_GROUPS,
     strategies: Object.fromEntries(Object.entries(db.strategies).map(([k, v]) => [k, { ...v, name: strategyName(k) }])),
     trades: db.trades.slice(-150).reverse(),
     events: db.events.slice(0, 120),
@@ -193,6 +195,10 @@ function cleanSettings(b) {
     size: { mode: b.size?.mode === 'usdt' ? 'usdt' : b.size?.mode === 'pct' ? 'pct' : s.size.mode, usdt: num(b.size?.usdt, 1, 1e7, s.size.usdt) },
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
+    groups: Object.fromEntries(Object.entries(s.groups || {}).map(([k, g]) => {
+      const n = b.groups?.[k];
+      return [k, { on: (n?.on ?? g.on) !== false, fixed: Boolean(n?.fixed ?? g.fixed), lev: Math.round(num(n?.lev, 1, 125, g.lev)) }];
+    })),
     sl: pct(b.sl, s.sl, 0.1, 50),
     tp: pct(b.tp, s.tp, 0.1, 500),
     be: { mode: beMode, pct: num(b.be?.pct, 0.1, 100, s.be.pct) },
