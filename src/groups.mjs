@@ -4,8 +4,11 @@
 // leverage setting. Other strategies (3K, Punk, manual trades) never look at the groups.
 export const COIN_GROUPS = [
   { key: 'principales', name: 'Principales', coins: ['BTC', 'ETH', 'SOL', 'BCH', 'LINK', 'DOT', 'ETC', 'NEAR', 'UNI', 'LDO', 'ENS', 'ENA', 'HYPE'] },
-  { key: 'altcoins', name: 'Altcoins', coins: ['AAVE', 'ADA', 'ALGO', 'APT', 'ARB', 'AVAX', 'CAKE', 'LPT', 'RENDER', 'TAO', 'STX', 'XLM'] },
-  { key: 'memes', name: 'Memes', coins: ['1000PEPE', 'WIF', 'FARTCOIN', 'DOGE'] },
+  { key: 'altcoins', name: 'Altcoins', coins: ['AAVE', 'ADA', 'ALGO', 'APT', 'ARB', 'AVAX', 'CAKE', 'LPT', 'RENDER', 'TAO', 'STX', 'XLM',
+    'FIL', 'XMR', 'INIT'] },
+  { key: 'memes', name: 'Memes', coins: ['1000PEPE', 'WIF', 'FARTCOIN', 'DOGE', 'PUMP'] },
+  // 2.7.2 (PunkChainer 2026-12-15: "las volátiles a 10X"): new, fast-moving coins, at a fixed 10x by default
+  { key: 'volatiles', name: 'Volátiles', coins: ['AT', 'EDEN'] },
   { key: 'acciones', name: 'Acciones', coins: ['NVDA', 'TSLA', 'SAMSUNG', 'AAPL', 'MSTR', 'SKHYNIX', 'AMD', 'MSFT', 'HYUNDAI', 'INTC', 'SPCX',
     'SNDK', 'MU', 'CRCL', 'GOOGL', 'META', 'MRVL', 'ORCL', 'BABA', 'NFLX', 'GLW', 'IBM', 'DIS', 'CRM', 'MCD'] },
 ];
@@ -19,8 +22,8 @@ export function groupOf(coinOrPair) {
 
 export const groupName = (key) => COIN_GROUPS.find((g) => g.key === key)?.name || key;
 
-/** Defaults: all on, the general leverage (fixed: false). */
-export const DEFAULT_GROUPS = Object.fromEntries(COIN_GROUPS.map((g) => [g.key, { on: true, fixed: false, lev: 10 }]));
+/** Defaults: all on, the general leverage (fixed: false), but Volátiles at a fixed 10x. */
+export const DEFAULT_GROUPS = Object.fromEntries(COIN_GROUPS.map((g) => [g.key, { on: true, fixed: g.key === 'volatiles', lev: 10 }]));
 
 /** NeptuneX's own signals (its old names included): the only ones the groups apply to. */
 export const isNeptunexStrategy = (k) => ['neptunex', 'neptunex-ia', 'trail', 'bigcap'].includes(String(k || ''));
