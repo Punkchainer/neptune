@@ -653,7 +653,20 @@ export async function manage() {
         const openOrders = await bitunix.pendingOrderIds(credsOf(t), t.symbol).catch(() => null);
         for (const x of t.tps) {
           if (x.done) continue;
-          const gone = x.orderId && openOrders && !openOrders.has(x.orderId);
+          let gone = x.orderId && openOrders && !openOrders.has(x.orderId);
+          if (gone) {
+            // 2.7.3: a TP order that left the book is not always a filled one. When the stop hits, Bitunix drops the
+            // TP orders with the position, and a strategy close cancels them too; both were booked as a TP1 that never
+            // happened (WIF, UNI, DOGE, BCH on 2026-12-16). Count it only if the position is still there and smaller.
+            const now = (await bitunix.positions(credsOf(t), t.symbol).catch(() => null))?.find((y) => y.positionId === t.positionId);
+            if (!now || t.status !== 'open') break; // closed meanwhile: the next pass books the close at its stop
+            if (now.qty > t.qtyOpen - x.qty / 2) {
+              // cancelled, not filled: the client takes this TP itself when the price gets there
+              log('warn', `${t.symbol}: la orden del TP${x.n ?? ''} desapareció sin llenarse; lo cobraré yo al llegar a ${x.price}.`, { tradeId: t.id });
+              x.orderId = null;
+              gone = false;
+            }
+          }
           const noOrderHit = !x.orderId && reached(x.price);
           if (!gone && !noOrderHit) break;
           if (noOrderHit) await bitunix.closePart(credsOf(t), { symbol: t.symbol, side: t.side, qty: x.qty, positionId: t.positionId });
