@@ -496,7 +496,7 @@ function trading() {
     ${real ? pill('Cuenta', 'Bitunix') : pill('Saldo', `$${num(s.paperBalance)}`)}
     ${pill('P&L abierto', usd(openPnl), tone(openPnl))}
     ${pill('Realizado', usd(st.pnl), tone(st.pnl))}
-    ${pill('Hoy', usd(st.todayPnl), tone(st.todayPnl))}
+    ${pill('Hoy', pctf(st.todayRoi ?? 0), tone(st.todayRoi ?? 0))}
     ${pill('Posiciones', open.length)}
     ${pill('Órdenes', act.length - open.length)}
     ${pill('Piloto', s.enabled ? 'activo' : 'pausa', s.enabled ? 'on' : '')}

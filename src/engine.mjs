@@ -130,6 +130,11 @@ export function stats() {
     pnl: closed.reduce((s, t) => s + t.realized, 0),
     r: closed.reduce((s, t) => s + t.r, 0),
     todayPnl: today.reduce((s, t) => s + t.realized, 0),
+    // PunkChainer, 2026-12-16: "Hoy" in % (no USDT): today's closed trades' result over the margin they used (ROI)
+    todayRoi: (() => {
+      const m = today.reduce((s, t) => s + (Number(t.margin) || 0), 0);
+      return m > 0 ? (today.reduce((s, t) => s + t.realized, 0) / m) * 100 : 0;
+    })(),
     byStrategy: by,
     curve: [...closed].sort((a, b) => a.closedAt - b.closedAt).slice(-300).map((t) => [t.closedAt, +(eq += t.realized).toFixed(4)]),
   };
