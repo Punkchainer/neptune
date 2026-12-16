@@ -16,7 +16,7 @@ const ago = (ms) => {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
   return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
 };
-const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', punk: 'Punk' };
+const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub' };
 const stratName = (k) => S?.strategies?.[k]?.name || STRAT[k] || String(k || 'Estrategia 3K');
 
 const I = {
@@ -817,7 +817,7 @@ function followList(seen) {
     by[k] = !o ? v : { ...o, signals: (o.signals || 0) + (v.signals || 0), lastSeen: [o.lastSeen, v.lastSeen].filter(Boolean).sort().pop() };
   }
   const out = base.map(([k, v]) => [k, { ...v, ...(by[k] || {}), name: v.name }]);
-  for (const [k, v] of Object.entries(by)) if (!out.some(([x]) => x === k) && !['phases', 'smartmoney', 'manual'].includes(k)) out.push([k, v]);
+  for (const [k, v] of Object.entries(by)) if (!out.some(([x]) => x === k) && !['phases', 'smartmoney', 'manual', 'punk'].includes(k)) out.push([k, v]);
   return out;
 }
 

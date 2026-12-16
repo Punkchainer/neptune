@@ -1,7 +1,7 @@
 // Coin groups for NeptuneX's signals (2.7.0, PunkChainer 2026-12-14: "crear grupos en el cliente para que seleccionen
 // si tradearlas o no y el apalancamiento", "eso nada más afecta a NeptuneX"). Each group can be switched off (its new
 // NeptuneX signals are not opened) and given its own fixed leverage; by default every group is on and uses the general
-// leverage setting. Other strategies (3K, Punk, manual trades) never look at the groups.
+// leverage setting. Other strategies (3K, Grub, manual trades) never look at the groups.
 export const COIN_GROUPS = [
   { key: 'principales', name: 'Principales', coins: ['BTC', 'ETH', 'SOL', 'BCH', 'LINK', 'DOT', 'ETC', 'NEAR', 'UNI', 'LDO', 'ENS', 'ENA', 'HYPE'] },
   { key: 'altcoins', name: 'Altcoins', coins: ['AAVE', 'ADA', 'ALGO', 'APT', 'ARB', 'AVAX', 'CAKE', 'LPT', 'RENDER', 'TAO', 'STX', 'XLM',

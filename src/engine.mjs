@@ -45,7 +45,9 @@ export const maxSide = () => {
   return n > 0 ? Math.min(LIMITS.maxOpenCap, n) : 0;
 };
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', punk: 'Punk' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub' };
+/** Punk was removed (PunkChainer, 2026-12-16): its signals are never opened, and it is not listed. */
+export const REMOVED = new Set(['punk']);
 /** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
 export const PREMIUM = new Set(['phases', 'smartmoney']);
 export const isPremium = (k) => PREMIUM.has(String(k || ''));
@@ -53,6 +55,8 @@ export const strategyName = (k) => STRATEGY_NAMES[k] || String(k || 'Desconocida
 /** The strategy a signal belongs to: its own `strategy` field, else what its format says. */
 export function strategyOf(d) {
   const s = String(d.strategy || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+  // the trades a user opens from a Grub post (Price Action's «Abrir Trade») used to come as Punk: they are Grub's
+  if (s === 'punk' && String(d.tradeId || d.setupId || '').startsWith('pa-grub-')) return 'grub';
   if (s) return s;
   if (d.source === 'neptunex') return 'neptunex';
   if (d.grade) return '3k';
@@ -66,6 +70,7 @@ const smartCreds = () => ({ apiKey: db.secrets.smApiKey, apiSecret: db.secrets.s
 /** Does this client follow the strategy's signals? (settings.follow; 'trail', 'bigcap' and 'neptunex-ia' are NeptuneX; a new strategy: yes) */
 export const follows = (k) => {
   const key = k === 'trail' || k === 'bigcap' || k === 'neptunex-ia' ? 'neptunex' : k;
+  if (REMOVED.has(key)) return false;
   return db.settings.follow?.[key] !== false;
 };
 
@@ -255,6 +260,7 @@ export async function onSignalOpen(raw) {
   d.setupId = String(raw.setupId || raw.tradeId || `${d.strategy}-${d.pair}-${d.openedAt}`);
   d.coin = raw.coin || d.pair.replace(/(USDT|USDC|USD)$/, '');
   if (!d.pair || !d.side) return log('skip', 'Señal sin par o sin lado: ignorada.');
+  if (!d.manual && REMOVED.has(d.strategy)) return log('skip', `${d.pair} ${d.side}: la estrategia Punk ya no existe, no se abre.`, { setupId: d.setupId });
   if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. ${follows(d.strategy) ? 'El piloto automático la sigue.' : 'La tienes desactivada en tus ajustes.'}`);
   const s = db.settings;
   if (!d.manual && !follows(d.strategy)) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, has desactivado esta estrategia en tus ajustes.`, { setupId: d.setupId });

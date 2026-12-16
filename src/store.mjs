@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS = {
   // signals are logged and not opened; trades already open keep following their strategy until they close).
   // 2.4.0: Big Cap became NeptuneX, the main strategy (its signals come as 'neptunex'): no 'bigcap' switch any more.
   follow: { neptunex: true, '3k': true },
-  followV: 2, // 2 = the Big Cap switch became the NeptuneX one: see migrate()
+  followV: 3, // 2 = the Big Cap switch became the NeptuneX one; 3 = Punk removed (2.7.7): see migrate()
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
   maxSide: 0, // 2.7.6: trades open at once on the same side; 0 = no limit
@@ -86,6 +86,12 @@ function migrate(old) {
     out.follow = f;
     out.followV = 2;
   }
+  if (old.followV !== 3) {
+    const f = { ...(out.follow || {}) };
+    delete f.punk; // Punk was removed (PunkChainer, 2026-12-16)
+    out.follow = f;
+    out.followV = 3;
+  }
   const keep = new Set(Object.keys(DEFAULT_SETTINGS));
   return Object.fromEntries(Object.entries(out).filter(([k]) => keep.has(k)));
 }
@@ -106,6 +112,15 @@ export const db = {
   events: load('events', []),
   seen: load('seen', []),
 };
+
+// Punk was removed (2.7.7, PunkChainer 2026-12-16): off the strategies list; the trades opened from a Grub post, which
+// came as Punk, are Grub's (their follow-ups now name 'grub', see engine.strategyOf)
+if (db.strategies.punk) { delete db.strategies.punk; save('strategies', db.strategies); }
+{
+  let moved = 0;
+  for (const t of db.trades) if (t.strategy === 'punk' && String(t.setupId || '').startsWith('pa-grub-')) { t.strategy = 'grub'; moved++; }
+  if (moved) save('trades', db.trades);
+}
 
 // The session key signs the dashboard cookie; made once, kept in secrets.
 if (!db.secrets.sessionKey) {
