@@ -23,6 +23,7 @@ function context() {
     ajustes: {
       cuenta_por_operacion: s.size?.mode === 'usdt' ? `${s.size.usdt} USDT fijos` : `${s.accountPct} %`,
       operaciones_a_la_vez: maxOpen(),
+      maximo_por_direccion: db.settings.maxSide || 'sin límite',
       apalancamiento: s.leverage.auto ? 'el de la estrategia' : `${s.leverage.value}x`,
       stop: s.sl.auto ? 'el de la estrategia' : `${s.sl.pct} % del precio`,
       take_profit: s.tp.auto ? 'los de la estrategia' : `${s.tp.pct} % del precio`,

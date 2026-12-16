@@ -194,6 +194,7 @@ function cleanSettings(b) {
       .filter(([k]) => /^[a-z0-9_-]{1,32}$/.test(k)).map(([k, v]) => [k, v !== false])),
     size: { mode: b.size?.mode === 'usdt' ? 'usdt' : b.size?.mode === 'pct' ? 'pct' : s.size.mode, usdt: num(b.size?.usdt, 1, 1e7, s.size.usdt) },
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
+    maxSide: Math.round(num(b.maxSide, 0, LIMITS.maxOpenCap, s.maxSide ?? 0)),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
     groups: Object.fromEntries(Object.entries(s.groups || {}).filter(([k]) => COIN_GROUPS.some((x) => x.key === k)).map(([k, g]) => {
       const n = b.groups?.[k];

@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = {
   followV: 2, // 2 = the Big Cap switch became the NeptuneX one: see migrate()
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
+  maxSide: 0, // 2.7.6: trades open at once on the same side; 0 = no limit
   maxOpenV: 4, // 4 = the default became 12 (10 before, then 8, then 5): see migrate()
   leverage: { auto: true, value: 10 }, // auto = the strategy's leverage
   sl: { auto: true, pct: 2 }, // auto = the strategy's stop; else % of the price from the entry
