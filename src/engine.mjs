@@ -23,7 +23,7 @@ export const changed = () => listeners.forEach((fn) => fn());
 
 // Fixed safety (not settings): the autopilot keeps them for everybody.
 export const LIMITS = {
-  maxOpen: 12, // default trades open or pending at once (the user's setting, 1–maxOpenCap)
+  maxOpen: 12, // default trades OPEN at once (the user's setting, 1–maxOpenCap); pending entries have their own cap of the same size (2.7.4)
   maxOpenCap: 20,
   maxAgeSec: 180, // older signals are ignored
   entryExpiryMin: 15, // an entry limit not filled by then is cancelled (unless the signal gives its own: expiresAt)
@@ -33,8 +33,11 @@ export const LIMITS = {
   maxDailyLossPct: 0, // % of the balance lost today that pauses new entries; 0 = off (PunkChainer, 2026-12-11)
 };
 
-/** Trades open or pending at once: the user's setting (Ajustes › Tamaño y riesgo). */
+/** Trades open at once: the user's setting (Ajustes › Tamaño y riesgo). Since 2.7.4 only filled trades count. */
 export const maxOpen = () => Math.min(LIMITS.maxOpenCap, Math.max(1, Math.round(Number(db.settings.maxOpen) || LIMITS.maxOpen)));
+/** Entry limits waiting at once (2.7.4): as many as trades open at once. Pending limits used to take the open trades'
+ * slots, so most of them were orders that never filled (NeptuneX AI places its 1h limits hours ahead). */
+export const maxPending = () => maxOpen();
 
 const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', punk: 'Punk' };
 /** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
@@ -173,7 +176,11 @@ async function refuse(d, s) {
   // the others being opened right now count too (this signal's own reservation does not): checked before any
   // await, so a burst of signals can never get past the limit together
   const opening = [...reserving].filter((id) => id !== d.setupId && !act.some((t) => t.setupId === id)).length;
-  if (!premium && act.length + opening >= maxOpen()) return `ya hay ${act.length + opening} operaciones activas o abriéndose (máximo ${maxOpen()})`;
+  // 2.7.4: open trades and waiting entries have separate caps (a signal being opened waits as an entry first)
+  const nOpen = act.filter((t) => t.status === 'open').length;
+  const nPending = act.length - nOpen + opening;
+  if (!premium && nOpen >= maxOpen()) return `ya hay ${nOpen} operaciones abiertas (máximo ${maxOpen()})`;
+  if (!premium && nPending >= maxPending()) return `ya hay ${nPending} entradas esperando a llenarse (máximo ${maxPending()})`;
   // one trade per pair and account (Bitunix one-way): Smart Money on its own account may share a pair with the others
   if (live().some((t) => t.symbol === d.pair && (t.account || 'main') === account)) return `ya hay una operación activa en ${d.pair}`;
   const age = (Date.now() - Date.parse(d.openedAt)) / 1000;
@@ -386,6 +393,24 @@ async function filled(t, entryPrice, positionId) {
   }
   saveTrades();
   log('fill', `${t.symbol} ${t.side}: entrada ejecutada a ${t.entry}.`, { tradeId: t.id });
+  if (!isPremium(t.strategy)) await capPending();
+}
+
+/** 2.7.4: with the open trades at the limit, the entries still waiting are cancelled at once, so a burst of fills
+ * never takes the account past maxOpen (Smart Money is outside the limit, as before). */
+async function capPending() {
+  const act = live().filter((t) => !isPremium(t.strategy));
+  const nOpen = act.filter((t) => t.status === 'open').length;
+  if (nOpen < maxOpen()) return;
+  for (const t of act.filter((x) => x.status === 'pending')) {
+    try {
+      // filled a moment ago on Bitunix: not cancelled, the next pass marks it open (its stop and target are on the exchange)
+      if (t.mode === 'real' && (await bitunix.positions(credsOf(t), t.symbol)).some((x) => x.side === t.side && x.qty > 0)) continue;
+      await cancelPending(t, `ya hay ${nOpen} operaciones abiertas, el máximo`);
+    } catch (e) {
+      log('error', `${t.symbol}: no pude cancelar la entrada (${e.message}).`, { tradeId: t.id });
+    }
+  }
 }
 
 async function cancelPending(t, why) {
@@ -553,7 +578,8 @@ export async function planManual(symbol, side) {
   if (!/^[A-Z0-9]{2,20}$/.test(sym)) throw new Error('Par no válido');
   if (side !== 'LONG' && side !== 'SHORT') throw new Error('Falta el lado: long o short');
   if (live().some((t) => t.symbol === sym)) throw new Error(`ya hay una operación activa en ${sym}`);
-  if (live().length >= maxOpen()) throw new Error(`ya hay ${live().length} operaciones activas (máximo ${maxOpen()})`);
+  const nOpen = live().filter((t) => t.status === 'open' && !isPremium(t.strategy)).length;
+  if (nOpen >= maxOpen()) throw new Error(`ya hay ${nOpen} operaciones abiertas (máximo ${maxOpen()})`);
   if (s.mode === 'real' && (!db.secrets.apiKey || !db.secrets.apiSecret)) throw new Error('faltan tus claves de Bitunix');
   if (s.mode === 'real' && !referralOk()) throw new Error('tu cuenta de Bitunix no está verificada como referida de PunkChainer');
   let pair, price;
@@ -603,10 +629,12 @@ export async function closeManually(id) {
 
 /** One pass: fills, expiries, TPs, break-even by %, stop and target. */
 export async function manage() {
+  await capPending();
   const act = live();
   if (!act.length) return;
   const prices = await bitunix.prices([...new Set(act.map((t) => t.symbol))]);
   for (const t of act) {
+    if (t.status !== 'open' && t.status !== 'pending') continue; // cancelled in this same pass (capPending)
     const p = prices[t.symbol];
     if (!p) continue;
     t.last = p;
