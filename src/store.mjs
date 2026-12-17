@@ -86,12 +86,8 @@ function migrate(old) {
     out.follow = f;
     out.followV = 2;
   }
-  if (old.followV !== 3) {
-    const f = { ...(out.follow || {}) };
-    delete f.punk; // Punk was removed (PunkChainer, 2026-12-16)
-    out.follow = f;
-    out.followV = 3;
-  }
+  // 3 (2.7.7) deleted the Punk switch; Punk is back since 2.8.0, so 2.8.2 keeps whatever the user set for it
+  if (old.followV !== 3) out.followV = 3;
   const keep = new Set(Object.keys(DEFAULT_SETTINGS));
   return Object.fromEntries(Object.entries(out).filter(([k]) => keep.has(k)));
 }
