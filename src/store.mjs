@@ -113,9 +113,8 @@ export const db = {
   seen: load('seen', []),
 };
 
-// Punk was removed (2.7.7, PunkChainer 2026-12-16): off the strategies list; the trades opened from a Grub post, which
-// came as Punk, are Grub's (their follow-ups now name 'grub', see engine.strategyOf)
-if (db.strategies.punk) { delete db.strategies.punk; save('strategies', db.strategies); }
+// The trades opened from a Grub post, which came as Punk, are Grub's (their follow-ups name 'grub', see
+// engine.strategyOf). Punk itself is back in 2.8.0 (PunkChainer, 2026-12-17) and stays in the strategies list.
 {
   let moved = 0;
   for (const t of db.trades) if (t.strategy === 'punk' && String(t.setupId || '').startsWith('pa-grub-')) { t.strategy = 'grub'; moved++; }

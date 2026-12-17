@@ -45,9 +45,10 @@ export const maxSide = () => {
   return n > 0 ? Math.min(LIMITS.maxOpenCap, n) : 0;
 };
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub' };
-/** Punk was removed (PunkChainer, 2026-12-16): its signals are never opened, and it is not listed. */
-export const REMOVED = new Set(['punk']);
+const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk' };
+/** Strategies whose signals are never opened. Punk was removed in 2.7.7 and is back in 2.8.0 (PunkChainer, 2026-12-17):
+ * its signals are only the entry (stop and targets as sent); the follow-ups of the owner's account are not sent. */
+export const REMOVED = new Set();
 /** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
 export const PREMIUM = new Set(['phases', 'smartmoney']);
 export const isPremium = (k) => PREMIUM.has(String(k || ''));
@@ -260,7 +261,7 @@ export async function onSignalOpen(raw) {
   d.setupId = String(raw.setupId || raw.tradeId || `${d.strategy}-${d.pair}-${d.openedAt}`);
   d.coin = raw.coin || d.pair.replace(/(USDT|USDC|USD)$/, '');
   if (!d.pair || !d.side) return log('skip', 'Señal sin par o sin lado: ignorada.');
-  if (!d.manual && REMOVED.has(d.strategy)) return log('skip', `${d.pair} ${d.side}: la estrategia Punk ya no existe, no se abre.`, { setupId: d.setupId });
+  if (!d.manual && REMOVED.has(d.strategy)) return log('skip', `${d.pair} ${d.side}: esa estrategia ya no existe, no se abre.`, { setupId: d.setupId });
   if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. ${follows(d.strategy) ? 'El piloto automático la sigue.' : 'La tienes desactivada en tus ajustes.'}`);
   const s = db.settings;
   if (!d.manual && !follows(d.strategy)) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, has desactivado esta estrategia en tus ajustes.`, { setupId: d.setupId });
