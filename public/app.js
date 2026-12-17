@@ -16,7 +16,7 @@ const ago = (ms) => {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
   return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
 };
-const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk' };
+const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios' };
 const stratName = (k) => S?.strategies?.[k]?.name || STRAT[k] || String(k || 'Estrategia 3K');
 
 const I = {

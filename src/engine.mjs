@@ -45,7 +45,7 @@ export const maxSide = () => {
   return n > 0 ? Math.min(LIMITS.maxOpenCap, n) : 0;
 };
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios' };
 /** Strategies whose signals are never opened. Punk was removed in 2.7.7 and is back in 2.8.0 (PunkChainer, 2026-12-17):
  * its signals are only the entry (stop and targets as sent); the follow-ups of the owner's account are not sent. */
 export const REMOVED = new Set();
@@ -412,6 +412,13 @@ async function filled(t, entryPrice, positionId) {
       }
     }
   }
+  if (t.mode === 'real' && t.syncStops) {
+    // 2.8.1: its stop / targets were changed while it waited: put the new ones on the position
+    await bitunix.setStop(credsOf(t), { symbol: t.symbol, positionId: t.positionId, sl: t.stop, tp: t.tp }).catch((e) =>
+      log('warn', `${t.symbol}: Bitunix no tomó el stop / objetivo cambiados (${e.message}); el cliente cerrará si el precio llega a ${t.stop}.`, { tradeId: t.id }),
+    );
+    t.syncStops = false;
+  }
   saveTrades();
   log('fill', `${t.symbol} ${t.side}: entrada ejecutada a ${t.entry}.`, { tradeId: t.id });
   if (!isPremium(t.strategy)) await capPending();
@@ -589,6 +596,74 @@ export async function onSignalBe(d) {
   const mode = t.rules?.be?.mode ?? 'strategy';
   if (mode === 'off') return log('info', `${t.symbol}: break-even de la estrategia; tu regla es sin break-even.`, { tradeId: t.id });
   if (!(await toBreakeven(t, 'la estrategia'))) log('info', `${t.symbol}: break-even de la estrategia; tu stop (${t.stop}) ya protege más.`, { tradeId: t.id });
+}
+
+/**
+ * 2.8.1 (PunkChainer, 2026-12-17: "si mi bot quiere cerrar antes o modificar el sl o el tp también puede"): an
+ * "update" signal moves the stop and / or the targets of a trade (open or still waiting). d.sl: the new stop;
+ * d.tps: the new targets as prices, nearest first; the last one closes what is left, the others share the rest equally.
+ * Found by setupId, else by pair (and side when it comes). Nothing else of the trade changes.
+ */
+export async function onSignalUpdate(d) {
+  const t = findTrade(d, ['open', 'pending']);
+  if (!t) return log('info', `${d.pair || d.symbol || '?'}: cambio de stop / objetivos, pero no tienes esa operación.`);
+  const long = t.side === 'LONG';
+  const round = (v) => +Number(v).toFixed(t.priceDecimals);
+  const p = t.last || (await priceOf(t).catch(() => null));
+  const ref = t.status === 'open' && p ? p : t.entry; // open: against the price now; waiting: against its entry
+  const sl = Number(d.sl) > 0 ? round(d.sl) : null;
+  const tpsIn = Array.isArray(d.tps) ? d.tps.map((x) => Number(typeof x === 'object' ? x?.price : x)).filter((x) => x > 0).map(round) : null;
+  if (sl === null && !tpsIn?.length) return log('info', `${t.symbol}: cambio sin stop ni objetivos: nada que hacer.`, { tradeId: t.id });
+  if (sl !== null && (long ? !(sl < ref) : !(sl > ref))) return log('warn', `${t.symbol}: el stop nuevo (${sl}) tiene que estar ${long ? 'por debajo' : 'por encima'} de ${ref}; no lo cambio.`, { tradeId: t.id });
+  if (tpsIn?.length && tpsIn.some((x) => (long ? !(x > ref) : !(x < ref)))) return log('warn', `${t.symbol}: los objetivos nuevos tienen que estar ${long ? 'por encima' : 'por debajo'} de ${ref}; no los cambio.`, { tradeId: t.id });
+  const said = [];
+  if (sl !== null) {
+    if (t.status === 'pending') t.sl = sl;
+    t.stop = sl;
+    said.push(`stop ${sl}`);
+  }
+  if (tpsIn?.length) {
+    const list = [...tpsIn].sort((a, b) => (long ? a - b : b - a));
+    const finalTp = list.pop();
+    const done = t.tps.filter((x) => x.done);
+    const old = t.tps.filter((x) => !x.done);
+    if (t.mode === 'real' && t.status === 'open') await bitunix.cancel(credsOf(t), t.symbol, old.map((x) => x.orderId));
+    const base = t.status === 'open' ? t.qtyOpen : t.qty;
+    const share = list.length ? 1 / (list.length + 1) : 0;
+    let left = base;
+    const parts = [];
+    let n = done.length;
+    for (const price of list) {
+      const q = Math.min(floor(base * share, t.qtyDecimals), floor(left, t.qtyDecimals));
+      if (q < t.minQty || left - q < t.minQty) continue;
+      left = +(left - q).toFixed(10);
+      parts.push({ n: ++n, pct: +(share * 100).toFixed(2), price, qty: q, done: false, orderId: null });
+    }
+    if (t.mode === 'real' && t.status === 'open') {
+      for (const x of parts) {
+        try {
+          x.orderId = await bitunix.tpLimit(credsOf(t), { symbol: t.symbol, side: t.side, qty: x.qty, price: x.price, positionId: t.positionId, clientId: cid(t.setupId, `tp${x.n}u${Date.now() % 100000}`) });
+        } catch (e) {
+          log('warn', `${t.symbol}: no pude poner el TP${x.n} nuevo (${e.message}); lo cerraré a mercado al tocarlo.`, { tradeId: t.id });
+        }
+      }
+    }
+    t.tps = [...done, ...parts];
+    t.tp = finalTp;
+    said.push(`objetivos ${[...parts.map((x) => x.price), finalTp].join(' / ')}`);
+  }
+  if (t.mode === 'real') {
+    if (t.status === 'open') {
+      await bitunix.setStop(credsOf(t), { symbol: t.symbol, positionId: t.positionId, sl: t.stop, tp: t.tp }).catch((e) =>
+        log('warn', `${t.symbol}: Bitunix no tomó el cambio (${e.message}); el cliente cerrará si el precio llega a ${t.stop}.`, { tradeId: t.id }),
+      );
+    } else {
+      t.syncStops = true; // still waiting: its entry order carries the old ones; set on Bitunix once it fills
+    }
+  }
+  saveTrades();
+  log('info', `${t.symbol} ${t.side}: cambiado ${said.join(' y ')}.`, { tradeId: t.id });
+  changed();
 }
 
 /**

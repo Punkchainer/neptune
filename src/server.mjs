@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, addEvent, firstTime, saveSecrets, saveSettings, DEFAULT_SETTINGS, newHookSecret } from './store.mjs';
-import { closeManually, openManual, planManual, LIMITS, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, start, stats, strategyName } from './engine.mjs';
+import { closeManually, openManual, planManual, LIMITS, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, onSignalUpdate, start, stats, strategyName } from './engine.mjs';
 import { checkReferral, referralOk, referralOn, referralPublic, startReferral } from './referral.mjs';
 import { sendTelegram, startNotify, telegramPublic } from './notify.mjs';
 import { chat as llmChat, chatStream as llmStream, llmPublic, test as llmTest } from './llm.mjs';
@@ -167,6 +167,7 @@ async function webhook(req, res) {
     else if (kind === 'close' || d.status === 'closed') await onSignalClose(d);
     else if (kind === 'tp') await onSignalTp(d);
     else if (kind === 'be') await onSignalBe(d);
+    else if (kind === 'update') await onSignalUpdate(d);
     else log('info', msg.text || `Recibido: ${msg.event}`);
   } catch (e) {
     log('error', `Error procesando ${msg.event}: ${e.message}`);
