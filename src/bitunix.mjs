@@ -223,6 +223,23 @@ export const bitunix = {
     });
   },
 
+  /**
+   * 2.9.1: a closed position as Bitunix recorded it (its history), to book the real close price when the position
+   * left the exchange without this client closing it (its stop or target, or closed by hand). null if not there yet.
+   */
+  async closedPosition(creds, symbol, positionId) {
+    const d = await request({
+      method: 'GET',
+      path: '/api/v1/futures/position/get_history_positions',
+      query: { symbol, positionId, limit: 10 },
+      creds,
+    });
+    const p = (Array.isArray(d) ? d : d?.positionList || []).find((x) => String(x.positionId) === String(positionId));
+    if (!p) return null;
+    const close = Number(p.closePrice);
+    return close > 0 ? { close, pnl: Number(p.realizedPNL ?? 0), fee: Number(p.fee ?? 0), at: Number(p.mtime) || Date.now() } : null;
+  },
+
   async positions(creds, symbol) {
     const d = await request({ method: 'GET', path: '/api/v1/futures/position/get_pending_positions', query: { symbol }, creds });
     return (Array.isArray(d) ? d : d?.positionList || []).map((p) => ({

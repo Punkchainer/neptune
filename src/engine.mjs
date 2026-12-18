@@ -769,11 +769,35 @@ export async function manage() {
         t.checkedAt = Date.now();
         const pos = (await bitunix.positions(credsOf(t), t.symbol)).find((x) => x.positionId === t.positionId);
         if (!pos) {
-          // The exchange closed it (its stop or target).
-          const atTp = t.tp != null && Math.abs(p - t.tp) < Math.abs(p - t.stop);
+          // It left the exchange without this client closing it: its stop or target, or closed by hand in Bitunix.
+          // 2.9.1: book the real close price from Bitunix's history; it used to assume the stop (user, 2026-12-18: a
+          // «close all» by hand in profit showed as ten full stop losses). The history can lag a few seconds: wait up to
+          // 2 minutes for it, then fall back to the old guess.
+          const hist = await bitunix.closedPosition(credsOf(t), t.symbol, t.positionId).catch(() => null);
+          if (!hist) {
+            t.goneAt ??= Date.now();
+            if (Date.now() - t.goneAt < 120_000) continue;
+          }
           await bitunix.cancel(credsOf(t), t.symbol, t.tps.filter((x) => !x.done).map((x) => x.orderId));
-          book(t, atTp ? t.tp : t.stop, t.qtyOpen, atTp ? 'objetivo (Bitunix)' : t.beDone ? 'break-even (Bitunix)' : 'stop (Bitunix)');
-          log('close', `${t.symbol} ${t.side} cerrada en Bitunix · ${t.realized >= 0 ? '+' : ''}${fmt(t.realized)} USDT aprox.`, { tradeId: t.id });
+          let price;
+          let why;
+          if (hist) {
+            // closePrice is the average of every close of the position (TPs included): the rest closed at
+            // (closePrice × filled qty − what is already booked) / what was still open.
+            const done = t.fills.reduce((a, f) => a + f.price * f.qty, 0);
+            const rest = t.qtyOpen > 0 ? (hist.close * t.qty - done) / t.qtyOpen : hist.close;
+            price = +(rest > 0 && Math.abs(rest / hist.close - 1) < 0.5 ? rest : hist.close).toFixed(t.priceDecimals ?? 8);
+            const near = (lvl) => lvl != null && Math.abs(price / lvl - 1) <= 0.0015;
+            why = near(t.tp) ? 'objetivo (Bitunix)' : near(t.stop) ? (t.beDone ? 'break-even (Bitunix)' : 'stop (Bitunix)') : 'cerrada fuera del bot (Bitunix)';
+          } else {
+            const atTp = t.tp != null && Math.abs(p - t.tp) < Math.abs(p - t.stop);
+            price = atTp ? t.tp : t.stop;
+            why = atTp ? 'objetivo (Bitunix)' : t.beDone ? 'break-even (Bitunix)' : 'stop (Bitunix)';
+          }
+          delete t.goneAt;
+          book(t, price, t.qtyOpen, why);
+          const how = why.startsWith('cerrada fuera') ? ' (no la cerró el bot: a mano o desde otra app)' : '';
+          log('close', `${t.symbol} ${t.side} cerrada en Bitunix a ${price}${how} · ${t.realized >= 0 ? '+' : ''}${fmt(t.realized)} USDT${hist ? '' : ' aprox.'}`, { tradeId: t.id });
           continue;
         }
         // TP limits that filled: the position shrank by their size.
