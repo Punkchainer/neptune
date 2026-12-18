@@ -16,7 +16,7 @@ const ago = (ms) => {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
   return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
 };
-const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios' };
+const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios', scalper: 'Scalper' };
 const stratName = (k) => S?.strategies?.[k]?.name || STRAT[k] || String(k || 'Estrategia 3K');
 
 const I = {
@@ -806,10 +806,10 @@ const srow = (title, sub, right) => `<div class="srow"><div class="srow-l"><b>${
 const group = (...rows) => `<div class="sgroup">${rows.filter(Boolean).join('')}</div>`;
 const val = (v) => `<span class="val">${v}</span>`;
 
-/** The strategies to switch on / off: NeptuneX, Estrategia 3K and Punk (back in 2.8.0) always, plus any other seen ('trail' and 'bigcap',
+/** The strategies to switch on / off: NeptuneX, Estrategia 3K, Punk (back in 2.8.0) and Scalper (2.9.0) always, plus any other seen ('trail' and 'bigcap',
  * the old names, count as NeptuneX: Big Cap became NeptuneX in 2.4.0, and 2.5.0 NeptuneX is its AI's 1h entries). */
 function followList(seen) {
-  const base = [['neptunex', { name: 'NeptuneX' }], ['3k', { name: 'Estrategia 3K' }], ['punk', { name: 'Punk' }]];
+  const base = [['neptunex', { name: 'NeptuneX' }], ['3k', { name: 'Estrategia 3K' }], ['punk', { name: 'Punk' }], ['scalper', { name: 'Scalper' }]];
   const by = {};
   for (const [k0, v] of seen) {
     const k = k0 === 'trail' || k0 === 'bigcap' || k0 === 'neptunex-ia' ? 'neptunex' : k0;

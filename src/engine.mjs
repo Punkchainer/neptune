@@ -45,7 +45,7 @@ export const maxSide = () => {
   return n > 0 ? Math.min(LIMITS.maxOpenCap, n) : 0;
 };
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios', scalper: 'Scalper' };
 /** Strategies whose signals are never opened. Punk was removed in 2.7.7 and is back in 2.8.0 (PunkChainer, 2026-12-17):
  * its signals are only the entry (stop and targets as sent); the follow-ups of the owner's account are not sent. */
 export const REMOVED = new Set();
