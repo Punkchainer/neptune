@@ -12,7 +12,7 @@
 // 'paper' simulates every fill on live Bitunix prices; 'real' places the orders on the user's
 // Bitunix account (stop and target live on the exchange even if the client stops).
 import { groupOf, groupName, isNeptunexStrategy } from './groups.mjs';
-import { referralOk } from './referral.mjs';
+import { referralOk, releaseSlot } from './referral.mjs';
 import crypto from 'node:crypto';
 import { bitunix } from './bitunix.mjs';
 import { addEvent, db, saveStrategies, saveTrades } from './store.mjs';
@@ -101,6 +101,11 @@ export function log(level, text, extra = {}) {
 const pnl = (t, exit, qty) => (t.side === 'LONG' ? exit - t.entry : t.entry - exit) * qty;
 const riskOf = (t) => Math.abs(t.entry - t.sl) * t.qty;
 
+/** 2.9.2: a Scalper trade that ends here frees its slot in Price Action (twice is harmless). */
+const freeSlot = (strategy, setupId) => {
+  if (strategy === 'scalper' && setupId) releaseSlot(setupId).catch(() => {});
+};
+
 /** Books `qty` of a trade closed at `price` (both modes). */
 function book(t, price, qty, why) {
   const q = Math.min(qty, t.qtyOpen);
@@ -115,6 +120,7 @@ function book(t, price, qty, why) {
     t.status = 'closed';
     t.closedAt = Date.now();
     t.exitReason = why;
+    freeSlot(t.strategy, t.setupId);
     if (t.mode === 'paper') db.settings.paperBalance = +(db.settings.paperBalance + t.realized).toFixed(4);
   }
 }
@@ -264,12 +270,12 @@ export async function onSignalOpen(raw) {
   if (!d.manual && REMOVED.has(d.strategy)) return log('skip', `${d.pair} ${d.side}: esa estrategia ya no existe, no se abre.`, { setupId: d.setupId });
   if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. ${follows(d.strategy) ? 'El piloto automático la sigue.' : 'La tienes desactivada en tus ajustes.'}`);
   const s = db.settings;
-  if (!d.manual && !follows(d.strategy)) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, has desactivado esta estrategia en tus ajustes.`, { setupId: d.setupId });
+  if (!d.manual && !follows(d.strategy)) return freeSlot(d.strategy, d.setupId), log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, has desactivado esta estrategia en tus ajustes.`, { setupId: d.setupId });
   // NeptuneX's coin groups (2.7.0): a group switched off does not open its coins
   if (!d.manual && isNeptunexStrategy(d.strategy) && s.groups?.[groupOf(d.coin)]?.on === false)
     return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, tienes apagado el grupo ${groupName(groupOf(d.coin))}.`, { setupId: d.setupId });
   const busy = inflight.has(d.setupId) ? 'ya recibida (no se repite)' : inflight.has(d.pair) ? `ya hay una operación activa en ${d.pair}` : null;
-  if (busy) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${busy}.`, { setupId: d.setupId });
+  if (busy) return freeSlot(d.strategy, d.setupId), log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${busy}.`, { setupId: d.setupId });
   // reserve the slot BEFORE any await: refuse() waits for the balance (Bitunix), and signals that arrived meanwhile
   // used to pass the limit check together, so a burst could open more trades than the limit
   inflight.add(d.setupId);
@@ -277,8 +283,13 @@ export async function onSignalOpen(raw) {
   reserving.add(d.setupId);
   try {
     const why = await refuse(d, s);
-    if (why) return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${why}.`, { setupId: d.setupId });
-    return await openTrade(d, s);
+    if (why) return freeSlot(d.strategy, d.setupId), log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${why}.`, { setupId: d.setupId });
+    try {
+      return await openTrade(d, s);
+    } finally {
+      // openTrade gave up (no price, size below the minimum, Bitunix refused…): the slot goes back too
+      if (!db.trades.some((t) => t.setupId === d.setupId)) freeSlot(d.strategy, d.setupId);
+    }
   } finally {
     inflight.delete(d.setupId);
     inflight.delete(d.pair);
@@ -449,6 +460,7 @@ async function cancelPending(t, why) {
   t.status = 'cancelled';
   t.closedAt = Date.now();
   t.exitReason = why;
+  freeSlot(t.strategy, t.setupId);
   saveTrades();
   log('cancel', `${t.symbol} ${t.side}: entrada cancelada (${why}).`, { tradeId: t.id });
 }

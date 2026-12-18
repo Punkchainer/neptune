@@ -111,3 +111,23 @@ export function startReferral(onDenied) {
   setTimeout(run, 10_000);
   setInterval(run, 12 * 3600_000).unref();
 }
+
+/**
+ * 2.9.2: a Scalper trade that ended here without Price Action closing it (stopped or closed by hand in Bitunix, an
+ * entry that never filled, or a signal this client did not open) frees its slot in Price Action, which counts the
+ * Scalper trades each webhook has open (user, 2026-12-18: ten trades closed by hand kept the account "full").
+ * Fire and forget, signed like the referral check.
+ */
+export async function releaseSlot(tradeId) {
+  const secret = db.secrets.paSecret;
+  if (!secret || !tradeId) return;
+  const url = URL_().replace(/\/verify$/, '/released');
+  const body = JSON.stringify({ tradeId: String(tradeId), ts: Date.now() });
+  const headers = {
+    'content-type': 'application/json',
+    'x-client-key': crypto.createHash('sha256').update(secret).digest('hex'),
+    'x-webhook-signature': `sha256=${crypto.createHmac('sha256', secret).update(body).digest('hex')}`,
+  };
+  await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+}
+
