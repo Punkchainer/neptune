@@ -194,7 +194,9 @@ function noteStrategy(key) {
 }
 
 /** Margin of one trade: a fixed USDT amount (never more than the balance) or a % of the balance. */
-const marginOf = (s, balance) => (s.size?.mode === 'usdt' ? Math.min(Number(s.size.usdt) || 0, balance) : balance * (s.accountPct / 100));
+// 2.11.0: the Scalper has its own % of the account (settings.scalperPct; 0 = the general accountPct)
+const pctFor = (s, strategy) => (String(strategy || '') === 'scalper' && Number(s.scalperPct) > 0 ? Number(s.scalperPct) : s.accountPct);
+const marginOf = (s, balance, strategy) => (s.size?.mode === 'usdt' ? Math.min(Number(s.size.usdt) || 0, balance) : balance * (pctFor(s, strategy) / 100));
 
 const balanceNow = (s, account = 'main') =>
   s.mode === 'real' ? bitunix.available(account === 'smart' ? smartCreds() : creds()).catch(() => 0) : Promise.resolve(s.paperBalance);
@@ -355,7 +357,7 @@ async function openTrade(d, s) {
   const account = accountFor(d.strategy);
   const balance = await balanceNow(s, account);
   // Smart Money: its own % of the account it trades on; the others: the user's size (% or fixed USDT)
-  const margin = isPremium(d.strategy) && !d.manual ? balance * (Number(s.smart?.pct ?? 10) / 100) : marginOf(s, balance);
+  const margin = isPremium(d.strategy) && !d.manual ? balance * (Number(s.smart?.pct ?? 10) / 100) : marginOf(s, balance, d.manual ? '' : d.strategy);
   const qty = floor((margin * lev) / entry, pair.qtyDecimals);
   if (!(qty > 0) || qty < pair.minQty) return log('skip', `${d.pair}: el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}). Sube el tamaño por operación.`);
 

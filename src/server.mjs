@@ -190,6 +190,7 @@ function cleanSettings(b) {
     enabled: b.enabled ?? s.enabled,
     paperBalance: num(b.paperBalance, 10, 1e9, s.paperBalance),
     accountPct: num(b.accountPct, 0.5, 100, s.accountPct),
+    scalperPct: b.scalperPct === 0 || b.scalperPct === '0' ? 0 : num(b.scalperPct, 0.5, 100, s.scalperPct ?? 0),
     smart: { enabled: b.smart?.enabled ?? s.smart.enabled, pct: num(b.smart?.pct, 0.5, 100, s.smart.pct) },
     follow: Object.fromEntries(Object.entries({ ...s.follow, ...(b.follow && typeof b.follow === 'object' ? b.follow : {}) })
       .filter(([k]) => /^[a-z0-9_-]{1,32}$/.test(k)).map(([k, v]) => [k, v !== false])),

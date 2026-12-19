@@ -833,6 +833,7 @@ function setPiloto() {
       s.size?.mode === 'usdt'
         ? srow('Margen por operación', 'Lo que se pone de margen en cada operación (con el apalancamiento, la posición es mayor).', numin('size.usdt', s.size.usdt, 'USDT'))
         : srow('% de la cuenta', 'Margen de cada operación sobre tu saldo disponible.', numin('accountPct', s.accountPct, '%')),
+      s.size?.mode === 'usdt' ? '' : srow('% de la cuenta · Scalper', 'Margen de cada trade del Scalper sobre tu saldo disponible. 0 = el mismo % que las demás.', numin('scalperPct', s.scalperPct ?? 0, '%')),
       srow('Operaciones a la vez', `Abiertas a la vez, de 1 a ${L.maxOpenCap}; las entradas pendientes no cuentan (hasta otras tantas esperando, se cancelan al llegar al máximo). Una sola por par. Los trades del Scalper van aparte (su límite es el que pusiste al conectarlo en Price Action), y los de NeptuneX también si pones tu «Máximo NeptuneX».`, numin('maxOpen', s.maxOpen ?? L.maxOpen, '')),
       srow('Máximo NeptuneX', 'Operaciones de NeptuneX a la vez, de 1 a 10: este número manda sobre el que elegiste en Price Action y va aparte de los otros límites (como mucho la mitad en un sentido). 0 = el de Price Action (4 al empezar).', numin('nxMax', s.nxMax ?? 0, '')),
       srow('Máximo por dirección', 'Operaciones abiertas a la vez en el mismo sentido (long o short); al llegar, se cancelan las entradas de ese sentido que esperan. 0 = sin límite. No cuenta los del Scalper ni, si pones tu máximo de NeptuneX, los de NeptuneX.', numin('maxSide', s.maxSide ?? 0, '')),

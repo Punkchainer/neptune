@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   paperBalance: 1000,
   // Autopilot: the strategies drive every trade. The user only chooses these.
   accountPct: 5, // margin per trade, % of the balance
+  scalperPct: 0, // 2.11.0: the Scalper's own % of the balance per trade; 0 = accountPct
   // Smart Money (NeptuneX's 4h SMC strategy, BTC/ETH/BCH/SOL): premium, outside maxOpen, its own % of the account it
   // trades on; with its own Bitunix keys (secrets.smApiKey / smApiSecret) it goes to that account by itself
   smart: { enabled: true, pct: 10 },
