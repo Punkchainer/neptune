@@ -166,7 +166,7 @@ export async function reportProfit(t, roi, step) {
 export async function reportLimits() {
   const n = Math.min(10, Math.max(0, Math.round(Number(db.settings.nxMax) || 0)));
   // 2.12.0: also the half-per-direction switch, which Price Action applies to NeptuneX and the Scalper for this webhook
-  await postSigned('limits', { nxMax: n, halfSide: db.settings.halfSide !== false });
+  await postSigned('limits', { nxMax: n, halfSide: db.settings.halfSide === true });
 }
 
 export function startLimits() {

@@ -28,7 +28,8 @@ export const DEFAULT_SETTINGS = {
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
   maxSide: 0, // 2.7.6: trades open at once on the same side; 0 = no limit
-  halfSide: true, // 2.12.0: at most half of NeptuneX's and the Scalper's trades in one direction (off = no such limit)
+  halfSide: false, // 2.12.0: at most half of NeptuneX's and the Scalper's trades in one direction; off by default since 2.13.0
+  halfSideV: 2, // 2 = the default became off (2.13.0, PunkChainer 2026-12-19: "que abra full para todo el mundo"): see migrate()
   nxMax: 0, // 2.10.0: NeptuneX trades at once set here (1–10, overrides Price Action's); 0 = the one chosen in Price Action
   maxOpenV: 4, // 4 = the default became 12 (10 before, then 8, then 5): see migrate()
   leverage: { auto: true, value: 10 }, // auto = the strategy's leverage
@@ -91,6 +92,8 @@ function migrate(old) {
   }
   // 3 (2.7.7) deleted the Punk switch; Punk is back since 2.8.0, so 2.8.2 keeps whatever the user set for it
   if (old.followV !== 3) out.followV = 3;
+  // 2.13.0: «Mitad por sentido» became off by default; a true saved before then was the old default, not a choice
+  if (old.halfSideV !== 2) { out.halfSide = false; out.halfSideV = 2; }
   const keep = new Set(Object.keys(DEFAULT_SETTINGS));
   return Object.fromEntries(Object.entries(out).filter(([k]) => keep.has(k)));
 }

@@ -228,7 +228,7 @@ async function refuse(d, s) {
     if (nx.length + nxOpening >= nxMax()) return `ya hay ${nx.length + nxOpening} operaciones de NeptuneX (tu máximo ${nxMax()})`;
     const half = Math.ceil(nxMax() / 2);
     const nxSide = nx.filter((t) => t.side === side).length;
-    if (db.settings.halfSide !== false && nxSide >= half) return `ya hay ${nxSide} ${side} de NeptuneX (como mucho la mitad, ${half}, en un sentido)`;
+    if (db.settings.halfSide === true && nxSide >= half) return `ya hay ${nxSide} ${side} de NeptuneX (como mucho la mitad, ${half}, en un sentido)`;
   }
   // one trade per pair and account (Bitunix one-way): Smart Money on its own account may share a pair with the others
   if (live().some((t) => t.symbol === d.pair && (t.account || 'main') === account)) return `ya hay una operación activa en ${d.pair}`;
