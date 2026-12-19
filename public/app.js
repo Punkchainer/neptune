@@ -833,8 +833,8 @@ function setPiloto() {
       s.size?.mode === 'usdt'
         ? srow('Margen por operación', 'Lo que se pone de margen en cada operación (con el apalancamiento, la posición es mayor).', numin('size.usdt', s.size.usdt, 'USDT'))
         : srow('% de la cuenta', 'Margen de cada operación sobre tu saldo disponible.', numin('accountPct', s.accountPct, '%')),
-      srow('Operaciones a la vez', `Abiertas a la vez, de 1 a ${L.maxOpenCap}; las entradas pendientes no cuentan (hasta otras tantas esperando, se cancelan al llegar al máximo). Una sola por par.`, numin('maxOpen', s.maxOpen ?? L.maxOpen, '')),
-      srow('Máximo por dirección', 'Operaciones abiertas a la vez en el mismo sentido (long o short); al llegar, se cancelan las entradas de ese sentido que esperan. 0 = sin límite.', numin('maxSide', s.maxSide ?? 0, '')),
+      srow('Operaciones a la vez', `Abiertas a la vez, de 1 a ${L.maxOpenCap}; las entradas pendientes no cuentan (hasta otras tantas esperando, se cancelan al llegar al máximo). Una sola por par. Los trades del Scalper van aparte: su límite es el que pusiste al conectarlo en Price Action.`, numin('maxOpen', s.maxOpen ?? L.maxOpen, '')),
+      srow('Máximo por dirección', 'Operaciones abiertas a la vez en el mismo sentido (long o short); al llegar, se cancelan las entradas de ese sentido que esperan. 0 = sin límite. No cuenta los del Scalper.', numin('maxSide', s.maxSide ?? 0, '')),
       srow('Apalancamiento', s.leverage.auto ? 'Cada señal trae el suyo.' : 'El mismo para todas las operaciones.', seg('leverage.auto', s.leverage.auto, [[true, 'Estrategia'], [false, 'Fijo']])),
       s.leverage.auto ? '' : srow('Apalancamiento fijo', 'Para todas las operaciones.', numin('leverage.value', s.leverage.value, 'x')),
       s.mode === 'paper' ? srow('Saldo de la simulación', 'Con qué saldo opera el modo simulación.', numin('paperBalance', s.paperBalance, 'USDT')) : '',

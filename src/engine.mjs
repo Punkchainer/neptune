@@ -52,6 +52,11 @@ export const REMOVED = new Set();
 /** Premium strategies: outside the trades-at-once limit, their own size and, with its keys, their own Bitunix account. */
 export const PREMIUM = new Set(['phases', 'smartmoney']);
 export const isPremium = (k) => PREMIUM.has(String(k || ''));
+/** 2.9.3: strategies with their own limit, outside the client's trades-at-once, entries-waiting and per-side limits, both
+ * ways (PunkChainer, 2026-12-19: "los límites de cada estrategia no afectan a los otros, puede tener 10 en NeptuneX y 6 en
+ * Scalper"). Smart Money as before, and the Scalper, whose limit is the one set when connecting it in Price Action. One
+ * trade per pair still holds for every strategy (Bitunix one-way). */
+export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper';
 export const strategyName = (k) => STRATEGY_NAMES[k] || String(k || 'Desconocida').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 /** The strategy a signal belongs to: its own `strategy` field, else what its format says. */
 export function strategyOf(d) {
@@ -192,21 +197,22 @@ async function refuse(d, s) {
   if (db.trades.some((t) => t.setupId === d.setupId)) return 'ya recibida (no se repite)';
   if (!s.enabled && !d.manual) return 'el piloto automático está en pausa';
   const premium = isPremium(d.strategy);
+  const outside = ownLimit(d.strategy);
   if (premium && !d.manual && s.smart?.enabled === false) return 'Smart Money está desactivada en tus ajustes';
   const account = accountFor(d.strategy);
-  // Smart Money is outside the limit of trades at once (as on NeptuneX): only the others count
-  const act = live().filter((t) => !isPremium(t.strategy));
+  // Smart Money and the Scalper are outside the limit of trades at once (2.9.3): only the others count
+  const act = live().filter((t) => !ownLimit(t.strategy));
   // the others being opened right now count too (this signal's own reservation does not): checked before any
   // await, so a burst of signals can never get past the limit together
-  const opening = [...reserving].filter((id) => id !== d.setupId && !act.some((t) => t.setupId === id)).length;
+  const opening = [...reserving].filter(([id, k]) => id !== d.setupId && !ownLimit(k) && !act.some((t) => t.setupId === id)).length;
   // 2.7.4: open trades and waiting entries have separate caps (a signal being opened waits as an entry first)
   const nOpen = act.filter((t) => t.status === 'open').length;
   const nPending = act.length - nOpen + opening;
-  if (!premium && nOpen >= maxOpen()) return `ya hay ${nOpen} operaciones abiertas (máximo ${maxOpen()})`;
-  if (!premium && nPending >= maxPending()) return `ya hay ${nPending} entradas esperando a llenarse (máximo ${maxPending()})`;
+  if (!outside && nOpen >= maxOpen()) return `ya hay ${nOpen} operaciones abiertas (máximo ${maxOpen()})`;
+  if (!outside && nPending >= maxPending()) return `ya hay ${nPending} entradas esperando a llenarse (máximo ${maxPending()})`;
   const side = d.side === 'LONG' ? 'LONG' : 'SHORT';
   const nSide = act.filter((t) => t.status === 'open' && t.side === side).length;
-  if (!premium && maxSide() && nSide >= maxSide()) return `ya hay ${nSide} ${side} abiertas (máximo ${maxSide()} por dirección)`;
+  if (!outside && maxSide() && nSide >= maxSide()) return `ya hay ${nSide} ${side} abiertas (máximo ${maxSide()} por dirección)`;
   // one trade per pair and account (Bitunix one-way): Smart Money on its own account may share a pair with the others
   if (live().some((t) => t.symbol === d.pair && (t.account || 'main') === account)) return `ya hay una operación activa en ${d.pair}`;
   const age = (Date.now() - Date.parse(d.openedAt)) / 1000;
@@ -251,7 +257,7 @@ function plan(d, s, entry, pair) {
 // Signals (and pairs) being opened right now: checked and reserved synchronously, so two
 // copies of the same signal arriving at the same time can never both get through.
 const inflight = new Set();
-const reserving = new Set(); // the setupIds of the signals being opened (each holds one slot of maxOpen)
+const reserving = new Map(); // setupId -> strategy of the signals being opened (each holds one slot of its limit)
 
 /** A new signal, normalised from any strategy's format. */
 export async function onSignalOpen(raw) {
@@ -280,7 +286,7 @@ export async function onSignalOpen(raw) {
   // used to pass the limit check together, so a burst could open more trades than the limit
   inflight.add(d.setupId);
   inflight.add(d.pair);
-  reserving.add(d.setupId);
+  reserving.set(d.setupId, d.strategy);
   try {
     const why = await refuse(d, s);
     if (why) return freeSlot(d.strategy, d.setupId), log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${why}.`, { setupId: d.setupId });
@@ -432,13 +438,13 @@ async function filled(t, entryPrice, positionId) {
   }
   saveTrades();
   log('fill', `${t.symbol} ${t.side}: entrada ejecutada a ${t.entry}.`, { tradeId: t.id });
-  if (!isPremium(t.strategy)) await capPending();
+  if (!ownLimit(t.strategy)) await capPending();
 }
 
 /** 2.7.4: with the open trades at the limit, the entries still waiting are cancelled at once, so a burst of fills
  * never takes the account past maxOpen (Smart Money is outside the limit, as before). */
 async function capPending() {
-  const act = live().filter((t) => !isPremium(t.strategy));
+  const act = live().filter((t) => !ownLimit(t.strategy));
   const nOpen = act.filter((t) => t.status === 'open').length;
   // 2.7.6: with maxSide, a side at its limit cancels the entries of that side still waiting
   const full = (side) => maxSide() && act.filter((t) => t.status === 'open' && t.side === side).length >= maxSide();
@@ -689,7 +695,7 @@ export async function planManual(symbol, side) {
   if (!/^[A-Z0-9]{2,20}$/.test(sym)) throw new Error('Par no válido');
   if (side !== 'LONG' && side !== 'SHORT') throw new Error('Falta el lado: long o short');
   if (live().some((t) => t.symbol === sym)) throw new Error(`ya hay una operación activa en ${sym}`);
-  const nOpen = live().filter((t) => t.status === 'open' && !isPremium(t.strategy)).length;
+  const nOpen = live().filter((t) => t.status === 'open' && !ownLimit(t.strategy)).length;
   if (nOpen >= maxOpen()) throw new Error(`ya hay ${nOpen} operaciones abiertas (máximo ${maxOpen()})`);
   if (s.mode === 'real' && (!db.secrets.apiKey || !db.secrets.apiSecret)) throw new Error('faltan tus claves de Bitunix');
   if (s.mode === 'real' && !referralOk()) throw new Error('tu cuenta de Bitunix no está verificada como referida de PunkChainer');
