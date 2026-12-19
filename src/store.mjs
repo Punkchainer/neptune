@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
   maxSide: 0, // 2.7.6: trades open at once on the same side; 0 = no limit
+  halfSide: true, // 2.12.0: at most half of NeptuneX's and the Scalper's trades in one direction (off = no such limit)
   nxMax: 0, // 2.10.0: NeptuneX trades at once set here (1–10, overrides Price Action's); 0 = the one chosen in Price Action
   maxOpenV: 4, // 4 = the default became 12 (10 before, then 8, then 5): see migrate()
   leverage: { auto: true, value: 10 }, // auto = the strategy's leverage

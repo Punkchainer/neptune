@@ -198,6 +198,7 @@ function cleanSettings(b) {
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     maxSide: Math.round(num(b.maxSide, 0, LIMITS.maxOpenCap, s.maxSide ?? 0)),
     nxMax: Math.round(num(b.nxMax, 0, NX_MAX_CAP, s.nxMax ?? 0)),
+    halfSide: typeof b.halfSide === 'boolean' ? b.halfSide : s.halfSide !== false,
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
     groups: Object.fromEntries(Object.entries(s.groups || {}).filter(([k]) => COIN_GROUPS.some((x) => x.key === k)).map(([k, g]) => {
       const n = b.groups?.[k];
@@ -271,8 +272,9 @@ const server = http.createServer(async (req, res) => {
       const b = JSON.parse((await readBody(req)) || '{}');
       try {
         const nxBefore = db.settings.nxMax ?? 0;
+        const halfBefore = db.settings.halfSide !== false;
         saveSettings(cleanSettings(b));
-        if ((db.settings.nxMax ?? 0) !== nxBefore) reportLimits().catch(() => {});
+        if ((db.settings.nxMax ?? 0) !== nxBefore || (db.settings.halfSide !== false) !== halfBefore) reportLimits().catch(() => {});
       } catch (e) {
         return send(res, 400, { error: e.message });
       }
