@@ -131,3 +131,32 @@ export async function releaseSlot(tradeId) {
   await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(15_000) }).catch(() => null);
 }
 
+
+/** Signed POST to Price Action's client endpoint next to /verify (fire and forget). */
+async function postSigned(pathName, payload) {
+  const secret = db.secrets.paSecret;
+  if (!secret) return null;
+  const url = URL_().replace(/\/verify$/, `/${pathName}`);
+  const body = JSON.stringify({ ...payload, ts: Date.now() });
+  const headers = {
+    'content-type': 'application/json',
+    'x-client-key': crypto.createHash('sha256').update(secret).digest('hex'),
+    'x-webhook-signature': `sha256=${crypto.createHmac('sha256', secret).update(body).digest('hex')}`,
+  };
+  return fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+}
+
+/**
+ * 2.10.0: tells Price Action this client's own number of NeptuneX trades at once (settings.nxMax; 0 = none, Price
+ * Action's own number applies). PunkChainer, 2026-12-19: NeptuneX starts at 4 in Price Action and "pueden sobreescribir
+ * los settings desde su cliente". Sent when it changes, at start and twice a day.
+ */
+export async function reportLimits() {
+  const n = Math.min(10, Math.max(0, Math.round(Number(db.settings.nxMax) || 0)));
+  await postSigned('limits', { nxMax: n });
+}
+
+export function startLimits() {
+  setTimeout(() => reportLimits().catch(() => {}), 20_000);
+  setInterval(() => reportLimits().catch(() => {}), 12 * 3600_000).unref();
+}

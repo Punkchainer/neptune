@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, addEvent, firstTime, saveSecrets, saveSettings, DEFAULT_SETTINGS, newHookSecret } from './store.mjs';
-import { closeManually, openManual, planManual, LIMITS, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, onSignalUpdate, start, stats, strategyName } from './engine.mjs';
-import { checkReferral, referralOk, referralOn, referralPublic, startReferral } from './referral.mjs';
+import { closeManually, openManual, planManual, LIMITS, NX_MAX_CAP, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, onSignalUpdate, start, stats, strategyName } from './engine.mjs';
+import { checkReferral, referralOk, referralOn, referralPublic, reportLimits, startLimits, startReferral } from './referral.mjs';
 import { sendTelegram, startNotify, telegramPublic } from './notify.mjs';
 import { chat as llmChat, chatStream as llmStream, llmPublic, test as llmTest } from './llm.mjs';
 import { bitunix } from './bitunix.mjs';
@@ -196,6 +196,7 @@ function cleanSettings(b) {
     size: { mode: b.size?.mode === 'usdt' ? 'usdt' : b.size?.mode === 'pct' ? 'pct' : s.size.mode, usdt: num(b.size?.usdt, 1, 1e7, s.size.usdt) },
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     maxSide: Math.round(num(b.maxSide, 0, LIMITS.maxOpenCap, s.maxSide ?? 0)),
+    nxMax: Math.round(num(b.nxMax, 0, NX_MAX_CAP, s.nxMax ?? 0)),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
     groups: Object.fromEntries(Object.entries(s.groups || {}).filter(([k]) => COIN_GROUPS.some((x) => x.key === k)).map(([k, g]) => {
       const n = b.groups?.[k];
@@ -268,7 +269,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && p === '/api/settings') {
       const b = JSON.parse((await readBody(req)) || '{}');
       try {
+        const nxBefore = db.settings.nxMax ?? 0;
         saveSettings(cleanSettings(b));
+        if ((db.settings.nxMax ?? 0) !== nxBefore) reportLimits().catch(() => {});
       } catch (e) {
         return send(res, 400, { error: e.message });
       }
@@ -436,6 +439,7 @@ server.listen(PORT, () => {
   start();
   startNotify();
   startUpdates();
+  startLimits();
   startReferral((why) => {
     saveSettings({ ...db.settings, mode: 'paper' });
     log('warn', `Modo simulación: ${why || 'tu cuenta de Bitunix ya no está verificada como referida'}. Las operaciones abiertas siguen gestionándose.`);

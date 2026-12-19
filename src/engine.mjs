@@ -56,7 +56,13 @@ export const isPremium = (k) => PREMIUM.has(String(k || ''));
  * ways (PunkChainer, 2026-12-19: "los límites de cada estrategia no afectan a los otros, puede tener 10 en NeptuneX y 6 en
  * Scalper"). Smart Money as before, and the Scalper, whose limit is the one set when connecting it in Price Action. One
  * trade per pair still holds for every strategy (Bitunix one-way). */
-export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper';
+export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper' || (String(k || '') === 'neptunex' && nxMax() > 0);
+/** 2.10.0: the user's own number of NeptuneX trades at once (Ajustes; 0 = the one chosen in Price Action, 4 to start).
+ * With a number it overrides Price Action's (PunkChainer, 2026-12-19: "pueden sobreescribir los settings desde su
+ * cliente"): this client tells Price Action (referral.mjs reportLimits), NeptuneX goes outside the other limits like the
+ * Scalper, and at most half of it in one direction (rounded up), as in Price Action. */
+export const NX_MAX_CAP = 10;
+export const nxMax = () => Math.min(NX_MAX_CAP, Math.max(0, Math.round(Number(db.settings.nxMax) || 0)));
 export const strategyName = (k) => STRATEGY_NAMES[k] || String(k || 'Desconocida').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 /** The strategy a signal belongs to: its own `strategy` field, else what its format says. */
 export function strategyOf(d) {
@@ -106,9 +112,10 @@ export function log(level, text, extra = {}) {
 const pnl = (t, exit, qty) => (t.side === 'LONG' ? exit - t.entry : t.entry - exit) * qty;
 const riskOf = (t) => Math.abs(t.entry - t.sl) * t.qty;
 
-/** 2.9.2: a Scalper trade that ends here frees its slot in Price Action (twice is harmless). */
+/** 2.9.2: a Scalper (2.10.0: or NeptuneX) trade that ends here frees its slot in Price Action (twice is harmless). */
 const freeSlot = (strategy, setupId) => {
-  if (strategy === 'scalper' && setupId) releaseSlot(setupId).catch(() => {});
+  if (!setupId) return;
+  if (strategy === 'scalper' || (strategy === 'neptunex' && String(setupId).startsWith('nx-'))) releaseSlot(setupId).catch(() => {}); // 2.10.0: NeptuneX too
 };
 
 /** Books `qty` of a trade closed at `price` (both modes). */
@@ -213,6 +220,14 @@ async function refuse(d, s) {
   const side = d.side === 'LONG' ? 'LONG' : 'SHORT';
   const nSide = act.filter((t) => t.status === 'open' && t.side === side).length;
   if (!outside && maxSide() && nSide >= maxSide()) return `ya hay ${nSide} ${side} abiertas (máximo ${maxSide()} por dirección)`;
+  if (d.strategy === 'neptunex' && nxMax() > 0) {
+    const nx = live().filter((t) => t.strategy === 'neptunex');
+    const nxOpening = [...reserving].filter(([id, k]) => id !== d.setupId && k === 'neptunex' && !nx.some((t) => t.setupId === id)).length;
+    if (nx.length + nxOpening >= nxMax()) return `ya hay ${nx.length + nxOpening} operaciones de NeptuneX (tu máximo ${nxMax()})`;
+    const half = Math.ceil(nxMax() / 2);
+    const nxSide = nx.filter((t) => t.side === side).length;
+    if (nxSide >= half) return `ya hay ${nxSide} ${side} de NeptuneX (como mucho la mitad, ${half}, en un sentido)`;
+  }
   // one trade per pair and account (Bitunix one-way): Smart Money on its own account may share a pair with the others
   if (live().some((t) => t.symbol === d.pair && (t.account || 'main') === account)) return `ya hay una operación activa en ${d.pair}`;
   const age = (Date.now() - Date.parse(d.openedAt)) / 1000;
