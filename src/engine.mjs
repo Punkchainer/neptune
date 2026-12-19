@@ -666,11 +666,19 @@ export async function onSignalUpdate(d) {
   if (sl === null && !tpsIn?.length) return log('info', `${t.symbol}: cambio sin stop ni objetivos: nada que hacer.`, { tradeId: t.id });
   if (sl !== null && (long ? !(sl < ref) : !(sl > ref))) return log('warn', `${t.symbol}: el stop nuevo (${sl}) tiene que estar ${long ? 'por debajo' : 'por encima'} de ${ref}; no lo cambio.`, { tradeId: t.id });
   if (tpsIn?.length && tpsIn.some((x) => (long ? !(x > ref) : !(x < ref)))) return log('warn', `${t.symbol}: los objetivos nuevos tienen que estar ${long ? 'por encima' : 'por debajo'} de ${ref}; no los cambio.`, { tradeId: t.id });
+  // 2.12.1 (PunkChainer, 2026-12-19: "volvemos a tener problemas con el be"): an open trade's stop never gets worse from a
+  // signal. The Scalper's paper entry undercut the client's own break-even (real entry + fees): EIGEN 0.07928 -> 0.07917.
+  let slNew = sl;
+  if (sl !== null && t.status === 'open' && Number(t.stop) > 0 && (long ? sl < t.stop : sl > t.stop)) {
+    log('info', `${t.symbol}: la estrategia pide el stop en ${sl}, pero el tuyo (${t.stop}) ya protege más; lo dejo.`, { tradeId: t.id });
+    slNew = null;
+    if (!tpsIn?.length) return;
+  }
   const said = [];
-  if (sl !== null) {
-    if (t.status === 'pending') t.sl = sl;
-    t.stop = sl;
-    said.push(`stop ${sl}`);
+  if (slNew !== null) {
+    if (t.status === 'pending') t.sl = slNew;
+    t.stop = slNew;
+    said.push(`stop ${slNew}`);
   }
   if (tpsIn?.length) {
     const list = [...tpsIn].sort((a, b) => (long ? a - b : b - a));
