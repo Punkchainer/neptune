@@ -213,14 +213,47 @@ export const bitunix = {
     return request({ method: 'POST', path: '/api/v1/futures/trade/flash_close_position', body: { positionId }, creds });
   },
 
-  /** Moves the position's stop (break-even) and keeps its target. */
-  setStop(creds, { symbol, positionId, sl, tp }) {
-    return request({
+  /**
+   * Moves the position's stop (break-even) and keeps its target.
+   * 2.14.0: the stop and target set with the entry order live on Bitunix as their own TP/SL orders, and the position
+   * TP/SL call answered "Success" without touching them (OP, HYPE on 2026-12-19: the client's break-even never reached
+   * Bitunix). Those orders are modified now; the position call is only the fallback when there are none.
+   */
+  async setStop(creds, { symbol, positionId, sl, tp }) {
+    const orders = await this.tpslOrders(creds, symbol, positionId).catch(() => []);
+    const slo = orders.find((o) => o.slPrice != null);
+    const tpo = orders.find((o) => o.tpPrice != null);
+    if (!slo) {
+      return request({
+        method: 'POST',
+        path: '/api/v1/futures/tpsl/position/modify_order',
+        creds,
+        body: { symbol, positionId, slPrice: String(sl), slStopType: 'MARK_PRICE', ...(tp != null ? { tpPrice: String(tp), tpStopType: 'MARK_PRICE' } : {}) },
+      });
+    }
+    await request({
       method: 'POST',
-      path: '/api/v1/futures/tpsl/position/modify_order',
+      path: '/api/v1/futures/tpsl/modify_order',
       creds,
-      body: { symbol, positionId, slPrice: String(sl), slStopType: 'MARK_PRICE', ...(tp != null ? { tpPrice: String(tp), tpStopType: 'MARK_PRICE' } : {}) },
+      body: { orderId: slo.id, slPrice: String(sl), slStopType: 'MARK_PRICE', slOrderType: 'MARKET', ...(slo.slQty ? { slQty: String(slo.slQty) } : {}) },
     });
+    if (tp != null && tpo && Number(tpo.tpPrice) !== Number(tp)) {
+      await request({
+        method: 'POST',
+        path: '/api/v1/futures/tpsl/modify_order',
+        creds,
+        body: { orderId: tpo.id, tpPrice: String(tp), tpStopType: 'MARK_PRICE', tpOrderType: 'MARKET', ...(tpo.tpQty ? { tpQty: String(tpo.tpQty) } : {}) },
+      }).catch(() => {});
+    }
+  },
+
+  /** 2.14.0: the TP/SL orders Bitunix holds for this position ({ id, slPrice, tpPrice, slQty, tpQty }). */
+  async tpslOrders(creds, symbol, positionId) {
+    const d = await request({ method: 'GET', path: '/api/v1/futures/tpsl/get_pending_orders', query: { symbol }, creds });
+    const list = Array.isArray(d) ? d : d?.orderList || [];
+    return list
+      .filter((o) => !positionId || String(o.positionId) === String(positionId))
+      .map((o) => ({ id: String(o.id), slPrice: o.slPrice != null ? Number(o.slPrice) : null, tpPrice: o.tpPrice != null ? Number(o.tpPrice) : null, slQty: o.slQty, tpQty: o.tpQty }));
   },
 
   /**
@@ -248,6 +281,7 @@ export const bitunix = {
       side: /^(LONG|BUY)$/i.test(p.side) ? 'LONG' : 'SHORT',
       qty: Number(p.qty ?? p.positionAmt ?? 0),
       entry: Number(p.avgOpenPrice ?? p.entryPrice ?? 0),
+      liq: Number(p.liqPrice ?? 0), // 2.14.0: Bitunix's liquidation price (0 = unknown)
     }));
   },
 };

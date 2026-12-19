@@ -30,6 +30,7 @@ export const LIMITS = {
   maxEntryExpiryH: 48, // the longest a signal may keep its entry limit waiting (2.5.0)
   slipPct: 0.1, // the entry may fill up to this % worse than the strategy's price
   beOffsetPct: 0.05, // break-even = entry + this % (fees)
+  liqFrac: 0.8, // 2.14.0: the stop never further than this share of the way from the entry to Bitunix's liquidation price
   maxDailyLossPct: 0, // % of the balance lost today that pauses new entries; 0 = off (PunkChainer, 2026-12-11)
 };
 
@@ -611,6 +612,54 @@ async function atTp1(t, price) {
   changed();
 }
 
+/**
+ * 2.14.0, on every real open trade:
+ *  1. Liquidation: Bitunix asks more maintenance margin on small coins (BILL at 20x liquidated at 2.48 %, the Scalper's
+ *     stop was at 3.68 %), and a worse fill or a higher leverage moves it closer too. A stop past (or near) the
+ *     liquidation price never fires: it is pulled in to LIMITS.liqFrac of the way from the entry to the liquidation.
+ *     Already beyond that level: closed at market, as the stop would have.
+ *  2. Its stop on Bitunix: once a minute the client checks that Bitunix holds the stop it keeps (a break-even that did
+ *     not reach the exchange, as OP and HYPE on 2026-12-19) and puts it there if not. A tighter one on Bitunix is kept.
+ * Returns true when it closed the trade.
+ */
+async function guardStop(t, pos, p) {
+  const long = t.side === 'LONG';
+  const d = t.priceDecimals ?? 8;
+  let force = false;
+  if (pos.liq > 0 && t.entry > 0 && (long ? pos.liq < t.entry : pos.liq > t.entry)) {
+    const k = 10 ** d;
+    const raw = long ? t.entry - (t.entry - pos.liq) * LIMITS.liqFrac : t.entry + (pos.liq - t.entry) * LIMITS.liqFrac;
+    const safe = long ? Math.ceil(raw * k - 1e-9) / k : Math.floor(raw * k + 1e-9) / k; // rounded towards the entry
+    if (long ? t.stop < safe : t.stop > safe) {
+      if (p && (long ? p <= safe : p >= safe)) {
+        log('warn', `${t.symbol}: el precio (${p}) ya está casi en la liquidación de Bitunix (${pos.liq}); cierro antes de que la liquiden.`, { tradeId: t.id });
+        await closeRest(t, p, 'stop (cerca de la liquidación)');
+        return true;
+      }
+      log('warn', `${t.symbol}: el stop ${t.stop} quedaba más allá o muy cerca de la liquidación de Bitunix (${pos.liq}); lo acerco a ${safe}.`, { tradeId: t.id });
+      t.stop = safe;
+      t.liqGuard = pos.liq;
+      force = true;
+      saveTrades();
+      changed();
+    }
+  }
+  if (!force && Date.now() - (t.stopSyncAt ?? 0) < 60_000) return false;
+  t.stopSyncAt = Date.now();
+  try {
+    const orders = await bitunix.tpslOrders(credsOf(t), t.symbol, t.positionId);
+    const slo = orders.find((o) => o.slPrice != null);
+    const tighter = slo && (long ? slo.slPrice >= t.stop : slo.slPrice <= t.stop);
+    if (!tighter) {
+      await bitunix.setStop(credsOf(t), { symbol: t.symbol, positionId: t.positionId, sl: t.stop, tp: t.tp });
+      if (!force) log('info', `${t.symbol}: Bitunix tenía el stop en ${slo ? slo.slPrice : '(ninguno)'}; puesto en ${t.stop}.`, { tradeId: t.id });
+    }
+  } catch (e) {
+    log('warn', `${t.symbol}: no pude comprobar el stop en Bitunix (${e.message}); el cliente cerrará si el precio llega a ${t.stop}.`, { tradeId: t.id });
+  }
+  return false;
+}
+
 /** Moves this trade's stop to ITS OWN entry (+ fees), if that protects more than its stop now. */
 async function toBreakeven(t, why) {
   const long = t.side === 'LONG';
@@ -870,6 +919,7 @@ export async function manage() {
           log('close', `${t.symbol} ${t.side} cerrada en Bitunix a ${price}${how} · ${t.realized >= 0 ? '+' : ''}${fmt(t.realized)} USDT${hist ? '' : ' aprox.'}`, { tradeId: t.id });
           continue;
         }
+        if (await guardStop(t, pos, p)) continue;
         // TP limits that filled: the position shrank by their size.
         const openOrders = await bitunix.pendingOrderIds(credsOf(t), t.symbol).catch(() => null);
         for (const x of t.tps) {
