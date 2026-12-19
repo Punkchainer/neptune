@@ -147,6 +147,18 @@ async function postSigned(pathName, payload) {
 }
 
 /**
+ * 2.12.0: a NeptuneX or Scalper trade is winning 20 % of its margin, then each further 10 % (30, 40…): Price Action's
+ * agent tells the user once per step and offers to close it (PunkChainer, 2026-12-19). Its "close" comes back as a
+ * close with this setupId and exact: true (only this very trade).
+ */
+export async function reportProfit(t, roi, step) {
+  await postSigned('profit', {
+    tradeId: String(t.setupId), strategy: t.strategy, symbol: t.symbol, side: t.side, leverage: t.leverage,
+    entry: t.entry, price: t.last, roi: +Number(roi).toFixed(2), step, mode: t.mode,
+  });
+}
+
+/**
  * 2.10.0: tells Price Action this client's own number of NeptuneX trades at once (settings.nxMax; 0 = none, Price
  * Action's own number applies). PunkChainer, 2026-12-19: NeptuneX starts at 4 in Price Action and "pueden sobreescribir
  * los settings desde su cliente". Sent when it changes, at start and twice a day.

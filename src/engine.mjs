@@ -12,7 +12,7 @@
 // 'paper' simulates every fill on live Bitunix prices; 'real' places the orders on the user's
 // Bitunix account (stop and target live on the exchange even if the client stops).
 import { groupOf, groupName, isNeptunexStrategy } from './groups.mjs';
-import { referralOk, releaseSlot } from './referral.mjs';
+import { referralOk, releaseSlot, reportProfit } from './referral.mjs';
 import crypto from 'node:crypto';
 import { bitunix } from './bitunix.mjs';
 import { addEvent, db, saveStrategies, saveTrades } from './store.mjs';
@@ -501,7 +501,22 @@ async function closeRest(t, price, why) {
 const priceOf = async (t) => (await bitunix.prices([t.symbol]))[t.symbol] ?? t.last;
 
 /** The strategy closed its trade: the autopilot closes what is left (or cancels the entry). */
+// 2.12.0: the profit alerts (PunkChainer, 2026-12-19: "cuando las posiciones vayan ganando 20 % … cada 10 % avise 1 sola vez")
+const PROFIT_STRATEGIES = new Set(['neptunex', 'scalper']);
+const PROFIT_FIRST = 20;
+const PROFIT_EVERY = 10;
+
 export async function onSignalClose(d) {
+  // 2.12.0: the user closed it from a profit alert in Price Action: only the very trade it named, never by pair
+  if (d.exact === true && d.setupId) {
+    const own = db.trades.find((x) => x.status === 'open' && x.setupId === String(d.setupId));
+    if (!own) return log('info', `${String(d.pair || d.symbol || '')}: pediste cerrarla desde Price Action, pero ya no está abierta.`);
+    try {
+      return await closeRest(own, await priceOf(own), 'cerrada por ti desde el aviso de ganancias');
+    } catch (e) {
+      return log('error', `${own.symbol}: no pude cerrar (${e.message}).`);
+    }
+  }
   // A cancelled signal (2.6.1) only ever touches the very trade it opened: matched by its setupId, never by pair and
   // side, so a cancel for an order this client already dropped can't close another live trade on the same coin.
   if (d.cancelled === true && d.setupId) {
@@ -790,6 +805,18 @@ export async function manage() {
         if (pos) await filled(t, pos.entry || t.entry, pos.positionId);
         else if (Date.now() > t.expiresAt) await cancelPending(t, 'no se llenó a tiempo');
         continue;
+      }
+
+      // ---- open, 2.12.0: profit alert (NeptuneX and Scalper) at +20 % of the margin, then once per further 10 %
+      if (PROFIT_STRATEGIES.has(t.strategy) && t.entry > 0) {
+        const roi = ((p - t.entry) / t.entry) * (long ? 1 : -1) * (Number(t.leverage) || 1) * 100;
+        const step = roi >= PROFIT_FIRST ? Math.floor(roi / PROFIT_EVERY) * PROFIT_EVERY : 0;
+        if (step > (t.profitStep ?? 0)) {
+          t.profitStep = step;
+          saveTrades();
+          log('info', `${t.symbol}: va ganando un ${roi.toFixed(1)} % (aviso de +${step} % a Price Action).`, { tradeId: t.id });
+          reportProfit(t, roi, step).catch(() => {});
+        }
       }
 
       // ---- open: break-even by % of the price, when that is the rule
