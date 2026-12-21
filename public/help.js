@@ -82,6 +82,12 @@
       ['Break-even', 'Cuando la estrategia mueve su stop a BE.', 'Cuando el precio avanza este % o la estrategia mueve su stop a BE, lo que llegue antes. O sin break-even.'],
     ]));
 
+  add('Piloto automático', 'salidas-estrategia', 'Salidas por estrategia',
+    'Un stop, un take profit y un break-even distintos para cada estrategia.',
+    `<p>En <b>Ajustes › Señales › Salidas por estrategia</b> cada estrategia empieza en <b>Generales</b>: usa el stop, el take profit y el break-even de «Salidas generales». Si eliges <b>Propias</b>, esa estrategia pasa a tener los suyos, y cada uno puede ser el de la estrategia o tu %.</p>
+    <p>Por ejemplo: el Scalper con el <b>stop de la estrategia</b> y un <b>take profit del 1,5 %</b>, y NeptuneX con el stop y los TPs parciales de la estrategia. Pulsa <b>Guardar</b> al terminar.</p>
+    <p>Los % son del <b>precio</b>, sin contar el apalancamiento: un 1,5 % a 20x es un 30 % del margen. Vale para las operaciones nuevas; las que ya están abiertas siguen con lo que tenían. Las operaciones manuales usan siempre las generales, y <b>Break-even en TP1</b> es común a todas.</p>`);
+
   add('Piloto automático', 'seguridad-fija', 'Límites de seguridad',
     'Fijos para todos: no se pueden desactivar.',
     table(['Límite', 'Valor'], [

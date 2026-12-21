@@ -192,9 +192,21 @@ function cleanCoins(list) {
   return out.slice(0, 200);
 }
 
+const beRule = (o, cur) => ({ mode: ['strategy', 'percent', 'off'].includes(o?.mode) ? o.mode : cur.mode, pct: num(o?.pct, 0.1, 100, cur.pct) });
+
+/** 2.16.0: each strategy's own stop, target and break-even, with the same limits as the general ones. */
+function cleanExits(list, s) {
+  const out = { ...(s.exits || {}) };
+  for (const [k, e] of Object.entries(list && typeof list === 'object' && !Array.isArray(list) ? list : {})) {
+    if (!/^[a-z0-9_-]{1,32}$/.test(k) || !e || typeof e !== 'object') continue;
+    const cur = { sl: s.sl, tp: s.tp, be: s.be, ...(Object.hasOwn(out, k) ? out[k] : {}) };
+    out[k] = { own: typeof e.own === 'boolean' ? e.own : cur.own === true, sl: pct(e.sl, cur.sl, 0.1, 50), tp: pct(e.tp, cur.tp, 0.1, 500), be: beRule(e.be, cur.be) };
+  }
+  return Object.fromEntries(Object.entries(out).slice(0, 50));
+}
+
 function cleanSettings(b) {
   const s = db.settings;
-  const beMode = ['strategy', 'percent', 'off'].includes(b.be?.mode) ? b.be.mode : s.be.mode;
   return {
     ...s,
     enabled: b.enabled ?? s.enabled,
@@ -217,7 +229,8 @@ function cleanSettings(b) {
     })),
     sl: pct(b.sl, s.sl, 0.1, 50),
     tp: pct(b.tp, s.tp, 0.1, 500),
-    be: { mode: beMode, pct: num(b.be?.pct, 0.1, 100, s.be.pct) },
+    be: beRule(b.be, s.be),
+    exits: cleanExits(b.exits, s),
     mode: s.mode, // changed only through /api/mode
   };
 }

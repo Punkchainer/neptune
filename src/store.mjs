@@ -36,6 +36,8 @@ export const DEFAULT_SETTINGS = {
   sl: { auto: true, pct: 2 }, // auto = the strategy's stop; else % of the price from the entry
   tp: { auto: true, pct: 4 }, // auto = the strategy's take-profits and exits; else one target at % of the price
   be: { mode: 'percent', pct: 1 }, // percent (stop to entry once the price moved pct %) | strategy | off
+  // 2.16.0: a strategy's own sl / tp / be, by strategy key: { own, sl, tp, be }. No entry, or own false = the three above.
+  exits: {},
   // At TP1 (2.6.0, PunkChainer 2026-12-13): stop to break-even on the trade's average entry, and add the starting size
   // again at market (the winner doubles; the added part rides to the final target or the strategy's close).
   tp1: { be: true, add: false },

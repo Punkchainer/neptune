@@ -87,6 +87,13 @@ export const follows = (k) => {
   return db.settings.follow?.[key] !== false;
 };
 
+/** 2.16.0: the stop, target and break-even rules of a strategy's new trades: its own (settings.exits) when it has them, else
+ * the general ones. Manual trades always use the general ones. Everything else in the settings is the same. */
+export const withExits = (s, k) => {
+  const e = s.exits?.[k === 'trail' || k === 'bigcap' || k === 'neptunex-ia' ? 'neptunex' : k];
+  return e?.own === true ? { ...s, sl: { ...s.sl, ...e.sl }, tp: { ...s.tp, ...e.tp }, be: { ...s.be, ...e.be } } : s;
+};
+
 /** The account a strategy trades on: 'smart' (Smart Money with its own keys) or 'main'. */
 const accountFor = (strategy) => (isPremium(strategy) && smartOwn() ? 'smart' : 'main');
 /** The keys of the account a trade lives on (trades from before accounts existed are on the main one). */
@@ -349,7 +356,8 @@ async function openTrade(d, s) {
   const dir = long ? 1 : -1;
   // A tiny margin over the strategy's price so a fast market still fills, never more than slipPct.
   const entry = +(d.entry * (1 + dir * (LIMITS.slipPct / 100))).toFixed(pair.priceDecimals);
-  const { sl, tp, tps } = plan(d, s, d.entry, pair);
+  const ex = d.manual ? s : withExits(s, d.strategy);
+  const { sl, tp, tps } = plan(d, ex, d.entry, pair);
   if (long ? !(sl < entry) : !(sl > entry)) return log('skip', `${d.pair}: el stop no está del lado correcto.`);
   if (tp !== null && (long ? !(tp > entry) : !(tp < entry))) return log('skip', `${d.pair}: el objetivo no está del lado correcto.`);
   if (long ? price <= sl || (tp && price >= tp) : price >= sl || (tp && price <= tp)) return log('skip', `${d.pair}: el precio ya está fuera de la operación.`);
@@ -393,10 +401,10 @@ async function openTrade(d, s) {
     stop: sl,
     tps: parts,
     rules: {
-      sl: s.sl.auto && !d.manual ? 'strategy' : `${s.sl.pct}%`,
-      tp: s.tp.auto && !d.manual ? 'strategy' : `${s.tp.pct}%`,
+      sl: ex.sl.auto && !d.manual ? 'strategy' : `${ex.sl.pct}%`,
+      tp: ex.tp.auto && !d.manual ? 'strategy' : `${ex.tp.pct}%`,
       // a manual trade has no strategy to send its break-even: 'strategy' becomes your % rule
-      be: s.be.mode === 'percent' || (d.manual && s.be.mode === 'strategy') ? { mode: 'percent', pct: s.be.pct } : { mode: s.be.mode === 'off' ? 'off' : 'strategy' },
+      be: ex.be.mode === 'percent' || (d.manual && ex.be.mode === 'strategy') ? { mode: 'percent', pct: ex.be.pct } : { mode: ex.be.mode === 'off' ? 'off' : 'strategy' },
     },
     qty,
     qtyOpen: 0,

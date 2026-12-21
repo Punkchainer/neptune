@@ -821,6 +821,19 @@ function followList(seen) {
   return out;
 }
 
+/** The stop, target and break-even rows: the general ones (at = '') or a strategy's own (at = 'exits.<key>.', 2.16.0). */
+function exitRows(r, at = '') {
+  return [
+    srow('Stop loss', r.sl.auto ? 'El stop exacto de cada señal.' : 'A un % fijo del precio de entrada.', seg(`${at}sl.auto`, r.sl.auto, [[true, 'Estrategia'], [false, '%']])),
+    r.sl.auto ? '' : srow('Stop loss %', 'Distancia desde la entrada, % del precio.', numin(`${at}sl.pct`, r.sl.pct, '%')),
+    srow('Take profit', r.tp.auto ? 'Los TPs parciales de la estrategia.' : 'Un solo objetivo a un % del precio.', seg(`${at}tp.auto`, r.tp.auto, [[true, 'Estrategia'], [false, '%']])),
+    r.tp.auto ? '' : srow('Take profit %', 'Distancia desde la entrada, % del precio.', numin(`${at}tp.pct`, r.tp.pct, '%')),
+    srow('Break-even', r.be.mode === 'strategy' ? 'Cuando la estrategia mueve su stop a BE, el tuyo va a tu entrada.' : r.be.mode === 'off' ? 'El stop no se mueve a la entrada.' : 'Al avanzar el precio un %, o cuando la estrategia mueve su stop a BE (lo que llegue antes), el stop va a tu entrada.', seg(`${at}be.mode`, r.be.mode, [['strategy', 'Estrategia'], ['percent', '%'], ['off', 'No']])),
+    r.be.mode === 'percent' ? srow('Break-even al avanzar', '% del precio a favor que activa el BE.', numin(`${at}be.pct`, r.be.pct, '%')) : '',
+  ];
+}
+const exitText = (r) => `SL ${r.sl.auto ? 'estrategia' : `${fmtN(r.sl.pct)}%`} · TP ${r.tp.auto ? 'estrategia' : `${fmtN(r.tp.pct)}%`} · BE ${r.be.mode === 'off' ? 'no' : r.be.mode === 'strategy' ? 'estrategia' : `+${fmtN(r.be.pct)}%`}`;
+
 function setPiloto() {
   const s = draft;
   const L = S.limits;
@@ -848,16 +861,21 @@ function setPiloto() {
       s.smart?.enabled === false ? '' : srow('% de la cuenta', `Margen de cada operación de Smart Money sobre el saldo de ${S.secrets.smApiKey ? 'su propia cuenta' : 'tu cuenta'}. Con 10 % a 10x la posición es tu saldo entero.`, numin('smart.pct', s.smart?.pct ?? 10, '%')),
       s.smart?.enabled === false ? '' : srow('Cuenta', S.secrets.smApiKey ? 'Su propia cuenta de Bitunix: las señales van allí solas.' : 'La principal. Puedes darle su propia cuenta en Ajustes › Bitunix.', `<span class="tag ${S.secrets.smApiKey ? 'ok' : ''}">${S.secrets.smApiKey ? 'propia' : 'principal'}</span>`),
     )}
-    <div class="set-sec">Salidas</div>
+    <div class="set-sec">Salidas generales</div>
     ${group(
-      srow('Stop loss', s.sl.auto ? 'El stop exacto de cada señal.' : 'A un % fijo del precio de entrada.', seg('sl.auto', s.sl.auto, [[true, 'Estrategia'], [false, '%']])),
-      s.sl.auto ? '' : srow('Stop loss %', 'Distancia desde la entrada, % del precio.', numin('sl.pct', s.sl.pct, '%')),
-      srow('Take profit', s.tp.auto ? 'Los TPs parciales de la estrategia.' : 'Un solo objetivo a un % del precio.', seg('tp.auto', s.tp.auto, [[true, 'Estrategia'], [false, '%']])),
-      s.tp.auto ? '' : srow('Take profit %', 'Distancia desde la entrada, % del precio.', numin('tp.pct', s.tp.pct, '%')),
-      srow('Break-even', s.be.mode === 'strategy' ? 'Cuando la estrategia mueve su stop a BE, el tuyo va a tu entrada.' : s.be.mode === 'off' ? 'El stop no se mueve a la entrada.' : 'Al avanzar el precio un %, o cuando la estrategia mueve su stop a BE (lo que llegue antes), el stop va a tu entrada.', seg('be.mode', s.be.mode, [['strategy', 'Estrategia'], ['percent', '%'], ['off', 'No']])),
-      s.be.mode === 'percent' ? srow('Break-even al avanzar', '% del precio a favor que activa el BE.', numin('be.pct', s.be.pct, '%')) : '',
+      ...exitRows(s),
       srow('Break-even en TP1', 'Al cobrar el TP1, el stop pasa a la entrada media.', sw(s.tp1?.be !== false, 'tp1.be')),
     )}
+    <div class="set-sec">Salidas por estrategia</div>
+    ${followList(strategies).filter(([k]) => s.follow?.[k] !== false).map(([k, v]) => {
+      const e = s.exits?.[k];
+      const own = e?.own === true;
+      return group(
+        srow(esc(v.name), `${own ? 'Propias' : 'Las generales'}: ${exitText(own ? e : s)}`, seg(`exits.${k}.own`, own, [[false, 'Generales'], [true, 'Propias']])),
+        ...(own ? exitRows(e, `exits.${k}.`) : []),
+      );
+    }).join('')}
+    <p class="hint">Con «Propias», esa estrategia usa su stop, su take profit y su break-even; por ejemplo, el stop de la estrategia con un take profit tuyo. Con «Generales» usa los de arriba. Vale para las operaciones nuevas: las abiertas no cambian.</p>
     <div class="set-sec">Estrategias</div>
     ${group(...followList(strategies).map(([k, v]) => {
       const on = s.follow?.[k] !== false;
@@ -1075,6 +1093,11 @@ function setPath(obj, path, val) {
   for (const k of ks.slice(0, -1)) o = o[k];
   o[ks.at(-1)] = val;
 }
+/** A strategy that gets its own exits for the first time starts from the general ones. */
+function seedExits(path) {
+  const k = /^exits\.([^.]+)\.own$/.exec(path)?.[1];
+  if (k) (draft.exits ??= {})[k] ??= structuredClone({ own: false, sl: draft.sl, tp: draft.tp, be: draft.be });
+}
 const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
 
 // ------------------------------------------------------------------ events
@@ -1165,7 +1188,7 @@ document.addEventListener('click', async (e) => {
     if (el.id === 'chatRetry') { if (chatLog.at(-1)?.role === 'assistant') chatLog.pop(); return answer(); }
     if (el.id === 'chatSend' && chatBusy) { chatAbort?.abort(); return; }
     if (el.dataset.sw) { setPath(draft, el.dataset.sw, !getPath(draft, el.dataset.sw)); return renderSettings(true); }
-    if (el.dataset.seg) { const v = el.dataset.val; setPath(draft, el.dataset.seg, v === 'true' ? true : v === 'false' ? false : v); return renderSettings(true); }
+    if (el.dataset.seg) { const v = el.dataset.val; seedExits(el.dataset.seg); setPath(draft, el.dataset.seg, v === 'true' ? true : v === 'false' ? false : v); return renderSettings(true); }
     if (el.id === 'setSave') {
       if (setTab === 'avisos') {
         S = await api('PUT', '/api/telegram', { token: $('#tgToken').value, chatId: $('#tgChat').value, open: draft.telegram.open, close: draft.telegram.close, be: draft.telegram.be, tp: draft.telegram.tp });

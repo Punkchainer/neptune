@@ -28,6 +28,12 @@ function context() {
       stop: s.sl.auto ? 'el de la estrategia' : `${s.sl.pct} % del precio`,
       take_profit: s.tp.auto ? 'los de la estrategia' : `${s.tp.pct} % del precio`,
       break_even: s.be.mode === 'strategy' ? 'el de la estrategia' : s.be.mode === 'off' ? 'desactivado' : `al avanzar ${s.be.pct} %`,
+      // 2.16.0: the strategies with their own exits; the rest use the three above
+      salidas_propias_por_estrategia: Object.fromEntries(Object.entries(s.exits || {}).filter(([, e]) => e.own === true).map(([k, e]) => [strategyName(k), {
+        stop: e.sl.auto ? 'el de la estrategia' : `${e.sl.pct} % del precio`,
+        take_profit: e.tp.auto ? 'los de la estrategia' : `${e.tp.pct} % del precio`,
+        break_even: e.be.mode === 'strategy' ? 'el de la estrategia' : e.be.mode === 'off' ? 'desactivado' : `al avanzar ${e.be.pct} %`,
+      }])),
     },
     limites_fijos: { ...LIMITS, maxOpen: undefined, maxOpenCap: undefined, una_por_par: true },
     estrategias: Object.entries(db.strategies).map(([k, v]) => ({ clave: k, nombre: v.name, señales: v.signals })),
