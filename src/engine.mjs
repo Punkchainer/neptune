@@ -295,6 +295,9 @@ export async function onSignalOpen(raw) {
   if (!d.manual && noteStrategy(d.strategy)) log('info', `Estrategia nueva detectada: ${strategyName(d.strategy)}. ${follows(d.strategy) ? 'El piloto automático la sigue.' : 'La tienes desactivada en tus ajustes.'}`);
   const s = db.settings;
   if (!d.manual && !follows(d.strategy)) return freeSlot(d.strategy, d.setupId), log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, has desactivado esta estrategia en tus ajustes.`, { setupId: d.setupId });
+  // 2.15.0: the client's own blacklist, any strategy (a trade the user opens by hand still goes through)
+  if (!d.manual && (s.blacklist || []).includes(String(d.coin).toUpperCase()))
+    return freeSlot(d.strategy, d.setupId), log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, ${String(d.coin).toUpperCase()} está en tu lista negra.`, { setupId: d.setupId });
   // NeptuneX's coin groups (2.7.0): a group switched off does not open its coins
   if (!d.manual && isNeptunexStrategy(d.strategy) && s.groups?.[groupOf(d.coin)]?.on === false)
     return log('skip', `${strategyName(d.strategy)} · ${d.pair} ${d.side}: no se abre, tienes apagado el grupo ${groupName(groupOf(d.coin))}.`, { setupId: d.setupId });

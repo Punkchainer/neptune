@@ -874,6 +874,9 @@ function setPiloto() {
       return srow(esc(g.name), `${esc(coins)} · ${lev}`, `<span class="grp-r">${seg(`groups.${g.key}.fixed`, Boolean(gs.fixed), [[false, 'General'], [true, 'Fijo']])}${gs.fixed ? numin(`groups.${g.key}.lev`, gs.lev, 'x') : ''}${sw(true, `groups.${g.key}.on`)}</span>`);
     }))}
     <p class="hint">Solo para las señales de NeptuneX: apaga un grupo para no operar sus monedas, o dale su propio apalancamiento (Fijo). «General» usa el apalancamiento de Tamaño y riesgo. Las operaciones ya abiertas no cambian.</p>
+    <div class="set-sec">Lista negra de monedas</div>
+    ${group(srow('Monedas que no se abren', (s.blacklist || []).length ? `${(s.blacklist || []).length} en la lista: ninguna estrategia las abre en tu cuenta.` : 'Vacía: se abren todas las monedas que lleguen.', `<input class="sin wide" id="blacklist" value="${esc((s.blacklist || []).join(', '))}" placeholder="PEPE, DOGE, WIF" autocomplete="off" spellcheck="false" />`))}
+    <p class="hint">Escribe las monedas separadas por comas (por ejemplo <b>PEPE, DOGE</b>) y pulsa Guardar. Vale para todas las estrategias (NeptuneX, Scalper, 3K…) y solo en tu Neptune: los demás usuarios siguen recibiéndolas. Las operaciones ya abiertas siguen hasta cerrarse, y tus trades manuales se pueden abrir igual.</p>
     <div class="set-sec">Seguridad fija</div>
     ${group(
       L.maxDailyLossPct > 0 ? srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)) : '',
@@ -1233,6 +1236,11 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (el.id === 'llmModel') { draft.llm.model = el.value; return; }
+  if (el.id === 'blacklist') {
+    draft.blacklist = [...new Set(el.value.toUpperCase().split(/[\s,;]+/).map((c) => c.replace(/[^A-Z0-9]/g, '').replace(/(USDT|USDC|USD)$/, '')).filter(Boolean))];
+    if ($('#setSave')) $('#setSave').disabled = !dirty();
+    return;
+  }
   if (el.id === 'tgChat') { draft.telegram.chatId = el.value.trim(); return; }
   if (el.id === 'manCoin') { man.coin = el.value; man.error = ''; return manRefresh(450); }
   if (!draft || !el.dataset.f) return;

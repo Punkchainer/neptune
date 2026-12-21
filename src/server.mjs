@@ -182,6 +182,16 @@ const num = (v, min, max, def) => {
 };
 const pct = (o, cur, min, max) => ({ auto: o?.auto ?? cur.auto, pct: num(o?.pct, min, max, cur.pct) });
 
+/** Blacklist (2.15.0): coin names, upper case, without the quote («btcusdt», «BTC/USDT» → BTC), no repeats, at most 200. */
+function cleanCoins(list) {
+  const out = [];
+  for (const x of list) {
+    const c = String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(USDT|USDC|USD)$/, '');
+    if (c && c.length <= 20 && !out.includes(c)) out.push(c);
+  }
+  return out.slice(0, 200);
+}
+
 function cleanSettings(b) {
   const s = db.settings;
   const beMode = ['strategy', 'percent', 'off'].includes(b.be?.mode) ? b.be.mode : s.be.mode;
@@ -199,6 +209,7 @@ function cleanSettings(b) {
     maxSide: Math.round(num(b.maxSide, 0, LIMITS.maxOpenCap, s.maxSide ?? 0)),
     nxMax: Math.round(num(b.nxMax, 0, NX_MAX_CAP, s.nxMax ?? 0)),
     halfSide: typeof b.halfSide === 'boolean' ? b.halfSide : s.halfSide === true,
+    blacklist: Array.isArray(b.blacklist) ? cleanCoins(b.blacklist) : (s.blacklist || []),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
     groups: Object.fromEntries(Object.entries(s.groups || {}).filter(([k]) => COIN_GROUPS.some((x) => x.key === k)).map(([k, g]) => {
       const n = b.groups?.[k];

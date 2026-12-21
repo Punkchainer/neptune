@@ -41,6 +41,8 @@ export const DEFAULT_SETTINGS = {
   tp1: { be: true, add: false },
   // Coin groups for NeptuneX's signals (2.7.0, src/groups.mjs): on / off and a fixed leverage per group.
   groups: DEFAULT_GROUPS,
+  // 2.15.0: coins this client never opens (any strategy; your own manual trades still can). Each client its own list.
+  blacklist: [],
   beV: 2, // 2 = the default became percent (strategy before): see migrate()
   // Assistant (any OpenAI-compatible API: OpenAI, OpenRouter, Ollama, vLLM, SGLang…). The key lives in secrets.
   llm: { baseUrl: '', model: '' },

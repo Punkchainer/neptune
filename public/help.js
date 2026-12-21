@@ -57,6 +57,11 @@
       ['Cierre', 'Cierra lo que quede a mercado (o cancela la entrada si aún no se llenó).'],
     ]));
 
+  add('Piloto automático', 'lista-negra', 'Lista negra de monedas',
+    'Monedas que tu Neptune no abre nunca, venga de la estrategia que venga.',
+    `<p>En <b>Ajustes › Señales › Lista negra de monedas</b> escribe las monedas separadas por comas (por ejemplo <b>PEPE, DOGE, WIF</b>) y pulsa <b>Guardar</b>. Da igual si pones ${kbd('PEPE')} o ${kbd('PEPEUSDT')}.</p>
+    <p>Desde ese momento, ninguna señal de esas monedas se abre en tu cuenta (NeptuneX, Scalper, 3K o cualquier otra): en el registro verás «está en tu lista negra». Es <b>solo tuya</b>: los demás usuarios siguen recibiendo esas monedas. Las operaciones que ya estaban abiertas siguen hasta cerrarse, y los trades que abras tú a mano no se bloquean. Para volver a operar una moneda, bórrala de la lista y guarda.</p>`);
+
   add('Piloto automático', 'estrategias', 'Estrategias',
     'Neptune Client reconoce cada estrategia por el nombre que trae la señal.',
     `${table(['Estrategia', 'Cómo opera'], [
