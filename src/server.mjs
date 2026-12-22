@@ -218,7 +218,8 @@ function cleanSettings(b) {
     smart: { enabled: b.smart?.enabled ?? s.smart.enabled, pct: num(b.smart?.pct, 0.5, 100, s.smart.pct) },
     follow: Object.fromEntries(Object.entries({ ...s.follow, ...(b.follow && typeof b.follow === 'object' ? b.follow : {}) })
       .filter(([k]) => /^[a-z0-9_-]{1,32}$/.test(k)).map(([k, v]) => [k, v !== false])),
-    size: { mode: b.size?.mode === 'usdt' ? 'usdt' : b.size?.mode === 'pct' ? 'pct' : s.size.mode, usdt: num(b.size?.usdt, 1, 1e7, s.size.usdt) },
+    size: { mode: b.size?.mode === 'usdt' ? 'usdt' : b.size?.mode === 'pct' ? 'pct' : s.size.mode, usdt: num(b.size?.usdt, 1, 1e7, s.size.usdt),
+      scalperUsdt: b.size?.scalperUsdt === 0 || b.size?.scalperUsdt === '0' ? 0 : num(b.size?.scalperUsdt, 1, 1e7, s.size.scalperUsdt ?? 0) },
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     maxSide: Math.round(num(b.maxSide, 0, LIMITS.maxOpenCap, s.maxSide ?? 0)),
     nxMax: Math.round(num(b.nxMax, 0, NX_MAX_CAP, s.nxMax ?? 0)),

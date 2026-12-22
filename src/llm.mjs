@@ -22,6 +22,7 @@ function context() {
     seguir_senales_price_action: s.enabled ? 'activo' : 'en pausa',
     ajustes: {
       cuenta_por_operacion: s.size?.mode === 'usdt' ? `${s.size.usdt} USDT fijos` : `${s.accountPct} %`,
+      cuenta_por_operacion_scalper: s.size?.mode === 'usdt' ? `${s.size.scalperUsdt || s.size.usdt} USDT fijos` : `${s.scalperPct || s.accountPct} %`,
       operaciones_a_la_vez: maxOpen(),
       maximo_por_direccion: db.settings.maxSide || 'sin límite',
       apalancamiento: s.leverage.auto ? 'el de la estrategia' : `${s.leverage.value}x`,

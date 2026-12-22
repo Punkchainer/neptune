@@ -25,7 +25,8 @@ export const DEFAULT_SETTINGS = {
   // 2.4.0: Big Cap became NeptuneX, the main strategy (its signals come as 'neptunex'): no 'bigcap' switch any more.
   follow: { neptunex: true, '3k': true },
   followV: 3, // 2 = the Big Cap switch became the NeptuneX one; 3 = Punk removed (2.7.7): see migrate()
-  size: { mode: 'pct', usdt: 20 }, // pct = accountPct of the balance; usdt = this fixed margin per trade
+  // pct = accountPct of the balance; usdt = this fixed margin per trade. scalperUsdt (2.19.0): the Scalper's own; 0 = usdt
+  size: { mode: 'pct', usdt: 20, scalperUsdt: 0 },
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
   maxSide: 0, // 2.7.6: trades open at once on the same side; 0 = no limit
   halfSide: false, // 2.12.0: at most half of NeptuneX's and the Scalper's trades in one direction; off by default since 2.13.0
