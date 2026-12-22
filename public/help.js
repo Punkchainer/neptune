@@ -76,6 +76,7 @@
     table(['Ajuste', 'Estrategia', 'Tu %'], [
       ['% de la cuenta', '—', 'Margen de cada operación = este % de tu saldo disponible (5 % por defecto).'],
       ['Operaciones a la vez', '—', 'Cuántas puede haber abiertas, de 1 a 20 (12 por defecto). Las entradas pendientes no ocupan plaza: puede haber otras tantas esperando, y al llegar al máximo de abiertas se cancelan las que esperan. Siempre una sola por par.'],
+      ['Máximo NeptuneX y Máximo Scalper', 'Con 0, el que ya tienes en Price Action.', 'Cuántas operaciones de cada uno puede haber a la vez, de 1 a 10. El del Scalper solo se cambia aquí. Cada uno va aparte del otro.'],
       ['Apalancamiento', 'El que trae cada señal.', 'Uno fijo para todas.'],
       ['Stop loss', 'El stop exacto de la señal.', 'A este % del precio desde la entrada.'],
       ['Take profit', 'Los TPs parciales y la salida de la estrategia.', 'Un solo objetivo a este % del precio.'],

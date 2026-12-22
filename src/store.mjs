@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS = {
   halfSide: false, // 2.12.0: at most half of NeptuneX's and the Scalper's trades in one direction; off by default since 2.13.0
   halfSideV: 2, // 2 = the default became off (2.13.0, PunkChainer 2026-12-19: "que abra full para todo el mundo"): see migrate()
   nxMax: 0, // 2.10.0: NeptuneX trades at once set here (1–10, overrides Price Action's); 0 = the one chosen in Price Action
+  scalperMax: 0, // 2.18.0: the same for the Scalper (1–10); 0 = the one chosen when connecting it in Price Action
   maxOpenV: 4, // 4 = the default became 12 (10 before, then 8, then 5): see migrate()
   leverage: { auto: true, value: 10 }, // auto = the strategy's leverage
   sl: { auto: true, pct: 2 }, // auto = the strategy's stop; else % of the price from the entry

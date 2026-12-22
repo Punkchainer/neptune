@@ -222,6 +222,7 @@ function cleanSettings(b) {
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     maxSide: Math.round(num(b.maxSide, 0, LIMITS.maxOpenCap, s.maxSide ?? 0)),
     nxMax: Math.round(num(b.nxMax, 0, NX_MAX_CAP, s.nxMax ?? 0)),
+    scalperMax: Math.round(num(b.scalperMax, 0, NX_MAX_CAP, s.scalperMax ?? 0)),
     halfSide: typeof b.halfSide === 'boolean' ? b.halfSide : s.halfSide === true,
     blacklist: Array.isArray(b.blacklist) ? cleanCoins(b.blacklist) : (s.blacklist || []),
     leverage: { auto: b.leverage?.auto ?? s.leverage.auto, value: Math.round(num(b.leverage?.value, 1, 125, s.leverage.value)) },
@@ -298,10 +299,11 @@ const server = http.createServer(async (req, res) => {
       const b = JSON.parse((await readBody(req)) || '{}');
       try {
         const nxBefore = db.settings.nxMax ?? 0;
+        const scBefore = db.settings.scalperMax ?? 0;
         const halfBefore = db.settings.halfSide === true;
         const ownBefore = ownsExit('scalper');
         saveSettings(cleanSettings(b));
-        if ((db.settings.nxMax ?? 0) !== nxBefore || (db.settings.halfSide === true) !== halfBefore || ownsExit('scalper') !== ownBefore) reportLimits().catch(() => {});
+        if ((db.settings.nxMax ?? 0) !== nxBefore || (db.settings.scalperMax ?? 0) !== scBefore || (db.settings.halfSide === true) !== halfBefore || ownsExit('scalper') !== ownBefore) reportLimits().catch(() => {});
       } catch (e) {
         return send(res, 400, { error: e.message });
       }

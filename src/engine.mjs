@@ -65,6 +65,8 @@ export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper' || 
  * Scalper, and at most half of it in one direction (rounded up), as in Price Action. */
 export const NX_MAX_CAP = 10;
 export const nxMax = () => Math.min(NX_MAX_CAP, Math.max(0, Math.round(Number(db.settings.nxMax) || 0)));
+/** 2.18.0: the same for the Scalper (PunkChainer, 2026-12-22): 0 = the one chosen when connecting it in Price Action. */
+export const scalperMax = () => Math.min(NX_MAX_CAP, Math.max(0, Math.round(Number(db.settings.scalperMax) || 0)));
 export const strategyName = (k) => STRATEGY_NAMES[k] || String(k || 'Desconocida').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 /** The strategy a signal belongs to: its own `strategy` field, else what its format says. */
 export function strategyOf(d) {
@@ -235,13 +237,16 @@ async function refuse(d, s) {
   const side = d.side === 'LONG' ? 'LONG' : 'SHORT';
   const nSide = act.filter((t) => t.status === 'open' && t.side === side).length;
   if (!outside && maxSide() && nSide >= maxSide()) return `ya hay ${nSide} ${side} abiertas (máximo ${maxSide()} por dirección)`;
-  if (d.strategy === 'neptunex' && nxMax() > 0) {
-    const nx = live().filter((t) => t.strategy === 'neptunex');
-    const nxOpening = [...reserving].filter(([id, k]) => id !== d.setupId && k === 'neptunex' && !nx.some((t) => t.setupId === id)).length;
-    if (nx.length + nxOpening >= nxMax()) return `ya hay ${nx.length + nxOpening} operaciones de NeptuneX (tu máximo ${nxMax()})`;
-    const half = Math.ceil(nxMax() / 2);
-    const nxSide = nx.filter((t) => t.side === side).length;
-    if (db.settings.halfSide === true && nxSide >= half) return `ya hay ${nxSide} ${side} de NeptuneX (como mucho la mitad, ${half}, en un sentido)`;
+  // the user's own number for NeptuneX (2.10.0) and for the Scalper (2.18.0)
+  const own = d.strategy === 'neptunex' ? nxMax() : d.strategy === 'scalper' ? scalperMax() : 0;
+  if (own > 0) {
+    const name = strategyName(d.strategy);
+    const mine = live().filter((t) => t.strategy === d.strategy);
+    const mineOpening = [...reserving].filter(([id, k]) => id !== d.setupId && k === d.strategy && !mine.some((t) => t.setupId === id)).length;
+    if (mine.length + mineOpening >= own) return `ya hay ${mine.length + mineOpening} operaciones de ${name} (tu máximo ${own})`;
+    const half = Math.ceil(own / 2);
+    const mineSide = mine.filter((t) => t.side === side).length;
+    if (db.settings.halfSide === true && mineSide >= half) return `ya hay ${mineSide} ${side} de ${name} (como mucho la mitad, ${half}, en un sentido)`;
   }
   // one trade per pair and account (Bitunix one-way): Smart Money on its own account may share a pair with the others
   if (live().some((t) => t.symbol === d.pair && (t.account || 'main') === account)) return `ya hay una operación activa en ${d.pair}`;
