@@ -673,3 +673,12 @@ span.think-tog { cursor: default; }
   .grp-r .sin-wrap { width: auto; }
   .grp-r .sin-wrap .sin { width: 72px; }
 }
+
+/* 2.17.0: training report */
+.imp-t { margin-top: 14px; }
+.imp-r { display: grid; grid-template-columns: 1fr 72px 72px; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; }
+.imp-r span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.imp-l { margin-top: 12px; font-size: 13px; line-height: 1.5; }
+.imp-l ul { margin: 6px 0 0; padding-left: 18px; }
+.imp-l li { margin: 4px 0; list-style: disc; }
+.imp-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }

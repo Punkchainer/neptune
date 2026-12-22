@@ -11,6 +11,7 @@
 //   closed / cancelled.
 // 'paper' simulates every fill on live Bitunix prices; 'real' places the orders on the user's
 // Bitunix account (stop and target live on the exchange even if the client stops).
+import { ownsExit } from './improvements.mjs';
 import { groupOf, groupName, isNeptunexStrategy } from './groups.mjs';
 import { referralOk, releaseSlot, reportProfit } from './referral.mjs';
 import crypto from 'node:crypto';
@@ -93,6 +94,10 @@ export const withExits = (s, k) => {
   const e = s.exits?.[k === 'trail' || k === 'bigcap' || k === 'neptunex-ia' ? 'neptunex' : k];
   return e?.own === true ? { ...s, sl: { ...s.sl, ...e.sl }, tp: { ...s.tp, ...e.tp }, be: { ...s.be, ...e.be } } : s;
 };
+
+/** 2.17.0: a trade opened with an accepted training report (improvements.mjs) ends only by its own target or stop: the
+ * strategy's break-even, stop moves and close follow its old partial targets. */
+const keepsOwnExit = (t) => t?.rules?.ownExit === true && t.status === 'open';
 
 /** The account a strategy trades on: 'smart' (Smart Money with its own keys) or 'main'. */
 const accountFor = (strategy) => (isPremium(strategy) && smartOwn() ? 'smart' : 'main');
@@ -401,6 +406,7 @@ async function openTrade(d, s) {
     stop: sl,
     tps: parts,
     rules: {
+      ...(!d.manual && ownsExit(d.strategy) ? { ownExit: true } : {}),
       sl: ex.sl.auto && !d.manual ? 'strategy' : `${ex.sl.pct}%`,
       tp: ex.tp.auto && !d.manual ? 'strategy' : `${ex.tp.pct}%`,
       // a manual trade has no strategy to send its break-even: 'strategy' becomes your % rule
@@ -545,6 +551,7 @@ export async function onSignalClose(d) {
   if (!t) return;
   try {
     if (t.status === 'pending') return await cancelPending(t, 'la estrategia cerró la operación');
+    if (keepsOwnExit(t)) return log('info', `${t.symbol}: la estrategia cerró su trade; el tuyo sigue hasta tu objetivo (${t.tp}) o tu stop (${t.stop}).`, { tradeId: t.id });
     await closeRest(t, await priceOf(t), 'cierre de la estrategia');
   } catch (e) {
     log('error', `${t.symbol}: no pude cerrar (${e.message}).`);
@@ -703,6 +710,7 @@ async function toBreakeven(t, why) {
 export async function onSignalBe(d) {
   const t = findTrade(d, ['open']);
   if (!t) return log('info', `${d.pair || d.symbol || '?'}: la estrategia movió su stop a break-even (no tienes esa operación abierta).`);
+  if (keepsOwnExit(t)) return log('info', `${t.symbol}: break-even de la estrategia; este trade usa el tuyo (al avanzar ${t.rules.be?.pct} %).`, { tradeId: t.id });
   const mode = t.rules?.be?.mode ?? 'strategy';
   if (mode === 'off') return log('info', `${t.symbol}: break-even de la estrategia; tu regla es sin break-even.`, { tradeId: t.id });
   if (!(await toBreakeven(t, 'la estrategia'))) log('info', `${t.symbol}: break-even de la estrategia; tu stop (${t.stop}) ya protege más.`, { tradeId: t.id });
@@ -717,6 +725,7 @@ export async function onSignalBe(d) {
 export async function onSignalUpdate(d) {
   const t = findTrade(d, ['open', 'pending']);
   if (!t) return log('info', `${d.pair || d.symbol || '?'}: cambio de stop / objetivos, pero no tienes esa operación.`);
+  if (keepsOwnExit(t)) return log('info', `${t.symbol}: la estrategia movió su stop; este trade sigue con tu objetivo y tu stop.`, { tradeId: t.id });
   const long = t.side === 'LONG';
   const round = (v) => +Number(v).toFixed(t.priceDecimals);
   const p = t.last || (await priceOf(t).catch(() => null));

@@ -492,6 +492,8 @@ function trading() {
   </div>
   ${!s.enabled ? '<div class="notice">En pausa: las señales de Price Action se registran pero no se abren. Las operaciones manuales sí se pueden abrir.</div>' : ''}
 
+  ${(S.improvements || []).filter((x) => x.state === 'pending' && s.follow?.[x.strategy] !== false).map(improvementCard).join('')}
+
   <div class="pills">
     ${real ? pill('Cuenta', 'Bitunix') : pill('Saldo', `$${num(s.paperBalance)}`)}
     ${pill('P&L abierto', usd(openPnl), tone(openPnl))}
@@ -821,6 +823,22 @@ function followList(seen) {
   return out;
 }
 
+/** 2.17.0: a training report: what it found, what would change, and the user's answer. */
+function improvementCard(x) {
+  const pc = (n) => `<b class="${tone(n)}">${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtN(Math.abs(n)).replace('.', ',')} %</b>`;
+  return `<section class="card imp">
+    <div class="card-h"><div><div class="k">Resultado del entrenamiento · Scalper</div><h3>${esc(x.title)}</h3><p>${esc(x.lead)}</p></div></div>
+    <div class="imp-t"><div class="imp-r k"><span>Simulación</span><span>Antes</span><span>Después</span></div>
+      ${x.rows.map((r) => `<div class="imp-r"><span>${esc(r.name)}</span><span>${pc(r.before)}</span><span>${pc(r.after)}</span></div>`).join('')}</div>
+    <p class="hint">${esc(x.base)}</p>
+    <div class="imp-l"><b>Si aceptas</b><ul>${x.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>
+    <p class="hint">${esc(x.warning)}</p>
+    <div class="imp-a">${x.state === 'accepted'
+      ? `<span class="tag ok">Aceptada</span><button class="pill-btn ghost" data-imp="${x.id}" data-act="undo">Deshacer</button>`
+      : `<button class="pill-btn" data-imp="${x.id}" data-act="accept">Aceptar el cambio</button>${x.state === 'pending' ? `<button class="pill-btn ghost" data-imp="${x.id}" data-act="decline">No, seguir igual</button>` : '<span class="tag">No aceptada</span>'}`}</div>
+  </section>`;
+}
+
 /** The stop, target and break-even rows: the general ones (at = '') or a strategy's own (at = 'exits.<key>.', 2.16.0). */
 function exitRows(r, at = '') {
   return [
@@ -866,6 +884,7 @@ function setPiloto() {
       ...exitRows(s),
       srow('Break-even en TP1', 'Al cobrar el TP1, el stop pasa a la entrada media.', sw(s.tp1?.be !== false, 'tp1.be')),
     )}
+    ${(S.improvements || []).length ? `<div class="set-sec">Mejoras del entrenamiento</div>${S.improvements.map(improvementCard).join('')}` : ''}
     <div class="set-sec">Salidas por estrategia</div>
     ${followList(strategies).filter(([k]) => s.follow?.[k] !== false).map(([k, v]) => {
       const e = s.exits?.[k];
@@ -1202,6 +1221,15 @@ document.addEventListener('click', async (e) => {
       }
       draft = structuredClone({ ...S.settings, llm: { ...S.settings.llm } });
       renderSettings();
+      return rerender();
+    }
+    if (el.dataset.imp) {
+      const act = el.dataset.act;
+      if (setTab && dirty() && !confirm('Tienes ajustes sin guardar y se perderán. ¿Seguir?')) return;
+      el.disabled = true;
+      try { S = await api('POST', '/api/improvements', { id: el.dataset.imp, action: act }); } finally { el.disabled = false; }
+      toast(act === 'accept' ? 'Aceptada: vale para los trades nuevos del Scalper' : act === 'undo' ? 'Deshecho: vuelven tus salidas de antes' : 'Nada cambia. La tienes en Ajustes › Señales');
+      if (setTab) { draft = structuredClone({ ...S.settings, llm: { ...S.settings.llm } }); renderSettings(); }
       return rerender();
     }
     if (el.id === 'updNow') { toast('Buscando versión nueva…'); S = await api('POST', '/api/update/check'); toast(updText() || 'Hecho', S.update?.status === 'error' || S.update?.status === 'failed'); return renderSettings(); }

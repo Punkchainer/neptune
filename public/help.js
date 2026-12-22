@@ -82,6 +82,11 @@
       ['Break-even', 'Cuando la estrategia mueve su stop a BE.', 'Cuando el precio avanza este % o la estrategia mueve su stop a BE, lo que llegue antes. O sin break-even.'],
     ]));
 
+  add('Piloto automático', 'mejoras', 'Mejoras del entrenamiento',
+    'Informes de lo que encuentra el entrenamiento de una estrategia. Tú aceptas o no.',
+    `<p>Cuando el entrenamiento encuentra una mejora, el informe aparece en <b>Unified Trading</b> y queda en <b>Ajustes › Señales › Mejoras del entrenamiento</b>. Nada cambia hasta que lo aceptas, y puedes deshacerlo cuando quieras. Vale para los trades nuevos: los abiertos no cambian.</p>
+    <p>Con la mejora del <b>Scalper</b>, sus trades terminan en tu objetivo (+1,5 %) o en tu stop: el break-even, los cambios de stop y el cierre que manda la estrategia ya no los tocan.</p>`);
+
   add('Piloto automático', 'salidas-estrategia', 'Salidas por estrategia',
     'Un stop, un take profit y un break-even distintos para cada estrategia.',
     `<p>En <b>Ajustes › Señales › Salidas por estrategia</b> cada estrategia empieza en <b>Generales</b>: usa el stop, el take profit y el break-even de «Salidas generales». Si eliges <b>Propias</b>, esa estrategia pasa a tener los suyos, y cada uno puede ser el de la estrategia o tu %.</p>

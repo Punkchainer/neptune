@@ -1,6 +1,7 @@
 // Neptune Client (open source, MIT): receives the strategies' signals (NeptuneX,
 // Estrategia 3K and new ones) on your VPS, follows them in autopilot on Bitunix (simulated or
 // real), serves the dashboard and the assistant (any OpenAI-compatible LLM). Node 20+, no dependencies.
+import { decide, improvementsPublic, ownsExit } from './improvements.mjs';
 import { COIN_GROUPS } from './groups.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -112,6 +113,7 @@ function snapshot() {
     referral: referralPublic(),
     limits: LIMITS,
     coinGroups: COIN_GROUPS,
+    improvements: improvementsPublic(),
     strategies: Object.fromEntries(Object.entries(db.strategies).map(([k, v]) => [k, { ...v, name: strategyName(k) }])),
     trades: db.trades.slice(-150).reverse(),
     events: db.events.slice(0, 120),
@@ -297,12 +299,25 @@ const server = http.createServer(async (req, res) => {
       try {
         const nxBefore = db.settings.nxMax ?? 0;
         const halfBefore = db.settings.halfSide === true;
+        const ownBefore = ownsExit('scalper');
         saveSettings(cleanSettings(b));
-        if ((db.settings.nxMax ?? 0) !== nxBefore || (db.settings.halfSide === true) !== halfBefore) reportLimits().catch(() => {});
+        if ((db.settings.nxMax ?? 0) !== nxBefore || (db.settings.halfSide === true) !== halfBefore || ownsExit('scalper') !== ownBefore) reportLimits().catch(() => {});
       } catch (e) {
         return send(res, 400, { error: e.message });
       }
       log('info', 'Ajustes guardados.');
+      return send(res, 200, snapshot());
+    }
+    // 2.17.0: the user's answer to a training report: accept | decline | undo
+    if (req.method === 'POST' && p === '/api/improvements') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      try {
+        const st = decide(String(b.id || ''), String(b.action || ''));
+        log('info', st === 'accepted' ? 'Mejora del Scalper aceptada: sus trades nuevos usan un objetivo a +1,5 %.' : b.action === 'undo' ? 'Mejora del Scalper deshecha: vuelven tus salidas de antes en los trades nuevos.' : 'Mejora del Scalper no aceptada: nada cambia.');
+      } catch (e) {
+        return send(res, 400, { error: e.message });
+      }
+      reportLimits().catch(() => {});
       return send(res, 200, snapshot());
     }
     if (req.method === 'POST' && p === '/api/update/check') {
@@ -311,6 +326,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/settings/reset') {
       saveSettings({ ...DEFAULT_SETTINGS, mode: db.settings.mode, paperBalance: db.settings.paperBalance, llm: db.settings.llm, telegram: db.settings.telegram });
+      reportLimits().catch(() => {});
       return send(res, 200, snapshot());
     }
     if (req.method === 'PUT' && p === '/api/secrets') {

@@ -33,6 +33,7 @@
 - **Solo acepta señales firmadas.** Cada aviso se comprueba con una clave HMAC-SHA256 que Neptune Client crea solo.
 - **Una operación por señal, nunca repetida.** Entrada limit al precio de la estrategia (con un 0,1 % de margen como máximo), con su stop y su objetivo en Bitunix. Se cancela si no se llena en 15 minutos o si la estrategia cierra antes.
 - **TP1:** al cobrar el TP1 el stop pasa a break-even (**Break-even en TP1**, se apaga en Ajustes › Salidas; con «sin break-even» el stop no se mueve). Desde la 2.6.2 ya no se dobla la posición en TP1.
+- **Mejoras del entrenamiento (2.17.0):** el informe de cada mejora llega al panel y tú decides si la aceptas; se puede deshacer.
 - **Salidas por estrategia (2.16.0):** cada estrategia puede tener su propio stop, take profit y break-even (Ajustes › Señales › Salidas por estrategia); si no, usa los generales.
 - **Sigue cada paso de la estrategia:** TPs parciales, break-even (tu stop pasa a tu entrada más comisiones) y cierre.
 - **Límites fijos de seguridad:** una operación por par y señales caducadas a los 180 s. Sin pérdida máxima del día: un día malo no para el piloto automático.

@@ -4,6 +4,7 @@
 //
 // ON by default since 2026-12-08 (Price Action's /api/integrations/client/verify is live).
 // NEPTUNE_REFERRAL_URL overrides the endpoint.
+import { ownsExit } from './improvements.mjs';
 import crypto from 'node:crypto';
 import https from 'node:https';
 import { bitunix } from './bitunix.mjs';
@@ -166,7 +167,7 @@ export async function reportProfit(t, roi, step) {
 export async function reportLimits() {
   const n = Math.min(10, Math.max(0, Math.round(Number(db.settings.nxMax) || 0)));
   // 2.12.0: also the half-per-direction switch, which Price Action applies to NeptuneX and the Scalper for this webhook
-  await postSigned('limits', { nxMax: n, halfSide: db.settings.halfSide === true });
+  await postSigned('limits', { nxMax: n, halfSide: db.settings.halfSide === true, scalperOwnExit: ownsExit('scalper') });
 }
 
 export function startLimits() {
