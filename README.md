@@ -36,7 +36,8 @@
 - **Mejoras del entrenamiento (2.17.0):** el informe de cada mejora llega al panel y tú decides si la aceptas; se puede deshacer.
 - **Salidas por estrategia (2.16.0):** cada estrategia puede tener su propio stop, take profit y break-even (Ajustes › Señales › Salidas por estrategia); si no, usa los generales.
 - **Sigue cada paso de la estrategia:** TPs parciales, break-even (tu stop pasa a tu entrada más comisiones) y cierre.
-- **Límites fijos de seguridad:** una operación por par y señales caducadas a los 180 s. Sin pérdida máxima del día: un día malo no para el piloto automático.
+- **Límites fijos de seguridad:** una operación por par y señales caducadas a los 180 s.
+- **Pérdida máxima del día (2.20.0, opcional):** en % de la cuenta, en USDT o las dos; desactivada por defecto. Al llegar no se abren más señales hasta las 00:00 UTC; las operaciones abiertas siguen con su stop y su objetivo.
 - **Panel web estilo NeptuneX Unified Trading:** saldo y P&L, rendimiento y curva, operaciones abiertas, actividad en vivo, resultado por estrategia e historial.
 - **Operaciones manuales:** un ticket con el par, Long/Short y todos los valores calculados con precios reales (entrada, cantidad, margen, stop, objetivo, break-even, pérdida al stop, ganancia al objetivo y ratio) antes de confirmar.
 - **Opera desde el chat:** escribe «abre SOL long», «short ETH» o «cierra BTC»; el chat enseña los números reales y solo envía la orden cuando pulsas Confirmar.

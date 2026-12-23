@@ -29,6 +29,8 @@ export const DEFAULT_SETTINGS = {
   size: { mode: 'pct', usdt: 20, scalperUsdt: 0 },
   maxOpen: 12, // trades open or pending at once (1–20), one per pair
   maxSide: 0, // 2.7.6: trades open at once on the same side; 0 = no limit
+  // 2.20.0: the user's own daily loss limit, % of the account and / or USDT (whichever comes first); 0 = off, the default
+  dayLoss: { pct: 0, usdt: 0 },
   halfSide: false, // 2.12.0: at most half of NeptuneX's and the Scalper's trades in one direction; off by default since 2.13.0
   halfSideV: 2, // 2 = the default became off (2.13.0, PunkChainer 2026-12-19: "que abra full para todo el mundo"): see migrate()
   nxMax: 0, // 2.10.0: NeptuneX trades at once set here (1–10, overrides Price Action's); 0 = the one chosen in Price Action

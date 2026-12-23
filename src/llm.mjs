@@ -25,6 +25,7 @@ function context() {
       cuenta_por_operacion_scalper: s.size?.mode === 'usdt' ? `${s.size.scalperUsdt || s.size.usdt} USDT fijos` : `${s.scalperPct || s.accountPct} %`,
       operaciones_a_la_vez: maxOpen(),
       maximo_por_direccion: db.settings.maxSide || 'sin límite',
+      perdida_maxima_del_dia: [s.dayLoss?.pct > 0 && `${s.dayLoss.pct} % de la cuenta`, s.dayLoss?.usdt > 0 && `${s.dayLoss.usdt} USDT`].filter(Boolean).join(' o ') || 'desactivada',
       apalancamiento: s.leverage.auto ? 'el de la estrategia' : `${s.leverage.value}x`,
       stop: s.sl.auto ? 'el de la estrategia' : `${s.sl.pct} % del precio`,
       take_profit: s.tp.auto ? 'los de la estrategia' : `${s.tp.pct} % del precio`,

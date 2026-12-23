@@ -79,6 +79,7 @@
       ['Tamaño del Scalper', 'Con 0, el mismo que las demás.', 'El Scalper puede llevar su propio tamaño, tanto en % de la cuenta como en USDT fijo.'],
       ['Operaciones a la vez', '—', 'Cuántas puede haber abiertas, de 1 a 20 (12 por defecto). Las entradas pendientes no ocupan plaza: puede haber otras tantas esperando, y al llegar al máximo de abiertas se cancelan las que esperan. Siempre una sola por par.'],
       ['Máximo NeptuneX y Máximo Scalper', 'Con 0, el que ya tienes en Price Action.', 'Cuántas operaciones de cada uno puede haber a la vez, de 1 a 10. El del Scalper solo se cambia aquí. Cada uno va aparte del otro.'],
+      ['Pérdida máxima del día', 'Desactivada (0).', 'En % de la cuenta, en USDT o las dos (cuenta la que llegue antes). Suma lo cerrado hoy (UTC), TPs parciales incluidos y sin comisiones. Al llegar no se abren más señales hasta las 00:00 UTC y se cancelan las entradas que esperan; las abiertas siguen con su stop y su objetivo, y tus operaciones manuales se pueden abrir igual.'],
       ['Apalancamiento', 'El que trae cada señal.', 'Uno fijo para todas.'],
       ['Stop loss', 'El stop exacto de la señal.', 'A este % del precio desde la entrada.'],
       ['Take profit', 'Los TPs parciales y la salida de la estrategia.', 'Un solo objetivo a este % del precio.'],

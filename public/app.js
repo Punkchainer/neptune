@@ -491,6 +491,7 @@ function trading() {
     </div>
   </div>
   ${!s.enabled ? '<div class="notice">En pausa: las señales de Price Action se registran pero no se abren. Las operaciones manuales sí se pueden abrir.</div>' : ''}
+  ${S.dayStop ? `<div class="notice">Sin entradas nuevas hasta las 00:00 UTC: ${esc(S.dayStop)}. Las operaciones abiertas siguen con su stop y su objetivo. Se cambia en Ajustes › Señales.</div>` : ''}
 
   ${(S.improvements || []).filter((x) => x.state === 'pending' && s.follow?.[x.strategy] !== false).map(improvementCard).join('')}
 
@@ -872,6 +873,8 @@ function setPiloto() {
       srow('Máximo Scalper', 'Operaciones del Scalper a la vez, de 1 a 10: va aparte de los otros límites. 0 = el que ya tenías en Price Action (3 si lo acabas de conectar). Para recibir sus trades, conéctalo en Price Action (Agente Scalper).', numin('scalperMax', s.scalperMax ?? 0, '')),
       srow('Mitad por sentido', s.halfSide !== true ? 'Sin control: NeptuneX y el Scalper pueden usar todos sus huecos en el mismo sentido (long o short).' : 'NeptuneX y el Scalper abren como mucho la mitad de sus operaciones en un mismo sentido (long o short).', sw(s.halfSide === true, 'halfSide')),
       srow('Máximo por dirección', 'Operaciones abiertas a la vez en el mismo sentido (long o short); al llegar, se cancelan las entradas de ese sentido que esperan. 0 = sin límite. No cuenta los del Scalper ni, si pones tu máximo de NeptuneX, los de NeptuneX.', numin('maxSide', s.maxSide ?? 0, '')),
+      srow('Pérdida máxima del día · %', 'Si las operaciones cerradas hoy pierden este % de la cuenta, no se abre nada más hasta las 00:00 UTC y se cancelan las entradas que esperan. Las abiertas siguen con su stop y su objetivo. 0 = desactivada.', numin('dayLoss.pct', s.dayLoss?.pct ?? 0, '%')),
+      srow('Pérdida máxima del día · USDT', 'Lo mismo, con una cantidad fija. Si pones las dos, cuenta la que llegue antes. 0 = desactivada.', numin('dayLoss.usdt', s.dayLoss?.usdt ?? 0, 'USDT')),
       srow('Apalancamiento', s.leverage.auto ? 'Cada señal trae el suyo.' : 'El mismo para todas las operaciones.', seg('leverage.auto', s.leverage.auto, [[true, 'Estrategia'], [false, 'Fijo']])),
       s.leverage.auto ? '' : srow('Apalancamiento fijo', 'Para todas las operaciones.', numin('leverage.value', s.leverage.value, 'x')),
       s.mode === 'paper' ? srow('Saldo de la simulación', 'Con qué saldo opera el modo simulación.', numin('paperBalance', s.paperBalance, 'USDT')) : '',
@@ -919,7 +922,6 @@ function setPiloto() {
     <p class="hint">Escribe las monedas separadas por comas (por ejemplo <b>PEPE, DOGE</b>) y pulsa Guardar. Vale para todas las estrategias (NeptuneX, Scalper, 3K…) y solo en tu Neptune: los demás usuarios siguen recibiéndolas. Las operaciones ya abiertas siguen hasta cerrarse, y tus trades manuales se pueden abrir igual.</p>
     <div class="set-sec">Seguridad fija</div>
     ${group(
-      L.maxDailyLossPct > 0 ? srow('Pérdida máxima del día', 'Al llegar, no abre nada más hasta mañana (UTC).', val(`${L.maxDailyLossPct}%`)) : '',
       srow('Deslizamiento máximo', 'Sobre el precio de entrada de la estrategia.', val(`${L.slipPct}%`)),
       srow('Entrada sin llenar', 'Se cancela pasado este tiempo.', val(`${L.entryExpiryMin} min`)),
     )}`;

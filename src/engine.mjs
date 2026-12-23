@@ -32,7 +32,6 @@ export const LIMITS = {
   slipPct: 0.1, // the entry may fill up to this % worse than the strategy's price
   beOffsetPct: 0.05, // break-even = entry + this % (fees)
   liqFrac: 0.8, // 2.14.0: the stop never further than this share of the way from the entry to Bitunix's liquidation price
-  maxDailyLossPct: 0, // % of the balance lost today that pauses new entries; 0 = off (PunkChainer, 2026-12-11)
 };
 
 /** Trades open at once: the user's setting (Ajustes › Tamaño y riesgo). Since 2.7.4 only filled trades count. */
@@ -218,6 +217,89 @@ export const marginOf = (s, balance, strategy) => (s.size?.mode === 'usdt' ? Mat
 const balanceNow = (s, account = 'main') =>
   s.mode === 'real' ? bitunix.available(account === 'smart' ? smartCreds() : creds()).catch(() => 0) : Promise.resolve(s.paperBalance);
 
+/**
+ * 2.20.0: the user's daily loss limit (settings.dayLoss: % of the account and / or USDT, 0 = off; PunkChainer, 2026-12-23).
+ * What counts is every close booked today (UTC, partial TPs included) in the current mode and account. The WORST point of
+ * the day is what is compared, so once reached it holds until 00:00 UTC even if a trade still open then closes in profit;
+ * raising the limit or setting it to 0 lifts it at once.
+ */
+function dayLoss(s, account) {
+  const from = dayStart();
+  const mine = db.trades.filter((t) => t.mode === s.mode && (t.account || 'main') === account);
+  const fills = mine.flatMap((t) => (t.fills || []).filter((f) => f.at >= from)).sort((a, b) => a.at - b.at);
+  let sum = 0;
+  let worst = 0;
+  for (const f of fills) {
+    sum += Number(f.pnl) || 0;
+    worst = Math.max(worst, -sum);
+  }
+  return { sum, worst, mine };
+}
+const dayLossOn = (s) => Number(s.dayLoss?.pct) > 0 || Number(s.dayLoss?.usdt) > 0;
+
+/** Why the daily loss limit stops new entries, or null. `balance` = what balanceNow() gives for that account. */
+function dayLossWhy(s, account, balance) {
+  if (!dayLossOn(s)) return null;
+  const { sum, worst, mine } = dayLoss(s, account);
+  if (!(worst > 0)) return null;
+  const { pct, usdt } = s.dayLoss;
+  if (usdt > 0 && worst >= usdt) return `llegaste a tu pérdida máxima del día (${fmtNum(usdt)} USDT)`;
+  if (!(pct > 0) || !(balance > 0)) return null; // no balance (Bitunix did not answer): the % cannot be judged
+  // The account at the start of the day: real = available + the margin in use; paper = its balance, which only takes a
+  // trade's result when it closes whole, so what the open ones already booked is added. Then today's result is undone.
+  const act = mine.filter((t) => t.status === 'open' || t.status === 'pending');
+  const used = s.mode === 'real'
+    ? act.reduce((a, t) => a + (Number(t.margin) || 0) * (t.status === 'open' && t.qty > 0 ? t.qtyOpen / t.qty : 1), 0)
+    : act.reduce((a, t) => a + (Number(t.realized) || 0), 0);
+  const start = balance + used - sum;
+  return start > 0 && worst >= start * (pct / 100) ? `llegaste a tu pérdida máxima del día (${fmtNum(pct)} % de la cuenta)` : null;
+}
+const fmtNum = (n) => String(+Number(n).toFixed(2)).replace('.', ',');
+
+let dayStop = null; // { day, why } while the limit holds, for the dashboard
+export const dayStopPublic = () => (dayStop && dayStop.day === dayStart() && dayLossOn(db.settings) ? dayStop.why : null);
+const dayBalance = new Map(); // account -> { at, sig, value }: asked again each minute, or as soon as its trades change
+
+/** 2.20.0: with the daily loss limit reached, the entries still waiting are cancelled (yours by hand are not touched). */
+async function capDayLoss() {
+  const s = db.settings;
+  let why = null;
+  if (dayLossOn(s)) {
+    for (const account of ['main', 'smart']) {
+      const { worst, mine } = dayLoss(s, account);
+      if (!(worst > 0)) continue;
+      // a balance from before a close would miss the margin it gave back, and the account would look smaller than it is
+      const sig = `${s.mode} ${mine.filter((t) => t.status === 'open' || t.status === 'pending').map((t) => `${t.id}:${t.status}:${t.qtyOpen}`).join()}`;
+      let b = dayBalance.get(account);
+      if (s.dayLoss.pct > 0 && (!b || b.sig !== sig || s.mode === 'paper' || Date.now() - b.at > 60_000)) {
+        // just closed: give Bitunix a few seconds to return the margin before judging the %
+        const last = Math.max(0, ...mine.flatMap((t) => (t.fills || []).map((f) => f.at)));
+        if (s.mode === 'real' && Date.now() - last < 5000) b = null;
+        else {
+          b = { at: Date.now(), sig, value: await balanceNow(s, account) };
+          dayBalance.set(account, b);
+        }
+      }
+      const w = dayLossWhy(s, account, b?.value || 0);
+      if (!w) continue;
+      why ??= w;
+      for (const t of live().filter((x) => x.status === 'pending' && x.strategy !== 'manual' && x.mode === s.mode && (x.account || 'main') === account)) {
+        try {
+          // filled a moment ago on Bitunix: not cancelled, the next pass marks it open
+          if (t.mode === 'real' && (await bitunix.positions(credsOf(t), t.symbol)).some((x) => x.side === t.side && x.qty > 0)) continue;
+          if (t.status === 'pending') await cancelPending(t, w);
+        } catch (e) {
+          log('error', `${t.symbol}: no pude cancelar la entrada (${e.message}).`, { tradeId: t.id });
+        }
+      }
+    }
+  }
+  const before = dayStopPublic();
+  dayStop = why ? { day: dayStart(), why } : null;
+  if (why && !before) log('warn', `Sin entradas nuevas hasta las 00:00 UTC: ${why}. Las operaciones abiertas siguen con su stop y su objetivo.`);
+  else if (!why && before) changed();
+}
+
 /** Why a new signal is not taken, or null. */
 async function refuse(d, s) {
   if (db.trades.some((t) => t.setupId === d.setupId)) return 'ya recibida (no se repite)';
@@ -258,8 +340,7 @@ async function refuse(d, s) {
   if (s.mode === 'real' && (!db.secrets.apiKey || !db.secrets.apiSecret)) return 'faltan tus claves de Bitunix';
   if (s.mode === 'real' && !referralOk()) return 'tu cuenta de Bitunix no está verificada como referida de PunkChainer';
   const balance = await balanceNow(s, account);
-  if (LIMITS.maxDailyLossPct > 0 && balance > 0 && -stats().todayPnl >= balance * (LIMITS.maxDailyLossPct / 100)) return `pérdida del día por encima del ${LIMITS.maxDailyLossPct} % de la cuenta`;
-  return null;
+  return d.manual ? null : dayLossWhy(s, account, balance);
 }
 
 /**
@@ -863,6 +944,7 @@ export async function closeManually(id) {
 /** One pass: fills, expiries, TPs, break-even by %, stop and target. */
 export async function manage() {
   await capPending();
+  await capDayLoss();
   const act = live();
   if (!act.length) return;
   const prices = await bitunix.prices([...new Set(act.map((t) => t.symbol))]);

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, addEvent, firstTime, saveSecrets, saveSettings, DEFAULT_SETTINGS, newHookSecret } from './store.mjs';
-import { closeManually, openManual, planManual, LIMITS, NX_MAX_CAP, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, onSignalUpdate, start, stats, strategyName } from './engine.mjs';
+import { closeManually, dayStopPublic, openManual, planManual, LIMITS, NX_MAX_CAP, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, onSignalUpdate, start, stats, strategyName } from './engine.mjs';
 import { checkReferral, referralOk, referralOn, referralPublic, reportLimits, startLimits, startReferral } from './referral.mjs';
 import { sendTelegram, startNotify, telegramPublic } from './notify.mjs';
 import { chat as llmChat, chatStream as llmStream, llmPublic, test as llmTest } from './llm.mjs';
@@ -118,6 +118,7 @@ function snapshot() {
     trades: db.trades.slice(-150).reverse(),
     events: db.events.slice(0, 120),
     stats: stats(),
+    dayStop: dayStopPublic(),
     version: VERSION,
     update: updatePublic(),
     now: Date.now(),
@@ -222,6 +223,7 @@ function cleanSettings(b) {
       scalperUsdt: b.size?.scalperUsdt === 0 || b.size?.scalperUsdt === '0' ? 0 : num(b.size?.scalperUsdt, 1, 1e7, s.size.scalperUsdt ?? 0) },
     maxOpen: Math.round(num(b.maxOpen, 1, LIMITS.maxOpenCap, s.maxOpen ?? LIMITS.maxOpen)),
     maxSide: Math.round(num(b.maxSide, 0, LIMITS.maxOpenCap, s.maxSide ?? 0)),
+    dayLoss: { pct: num(b.dayLoss?.pct, 0, 100, s.dayLoss?.pct ?? 0), usdt: num(b.dayLoss?.usdt, 0, 1e7, s.dayLoss?.usdt ?? 0) },
     nxMax: Math.round(num(b.nxMax, 0, NX_MAX_CAP, s.nxMax ?? 0)),
     scalperMax: Math.round(num(b.scalperMax, 0, NX_MAX_CAP, s.scalperMax ?? 0)),
     halfSide: typeof b.halfSide === 'boolean' ? b.halfSide : s.halfSide === true,
