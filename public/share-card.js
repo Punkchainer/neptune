@@ -23,7 +23,7 @@
 
   const img = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   let brand = null;
-  const loadBrand = () => (brand ||= Promise.all([img(BASE + 'brand/neptunex-mark.svg?v=5'), img(BASE + 'brand/neptunex-wordmark.png')]));
+  const loadBrand = () => (brand ||= Promise.all([img(BASE + 'brand/neptunex-mark.svg?v=6'), img(BASE + 'brand/neptunex-wordmark.png')]));
   const SITE = 'priceaction.ai';
 
   const fmtPrice = (v) => {
@@ -115,7 +115,7 @@
     const LH = 54, MH = 84, top = 60, mid = top + MH / 2;
     let wx = PAD;
     if (mark) {
-      const mw = MH * (1550 / 1342);
+      const mw = MH;  // the 2026-12-25 mark is square
       ctx.drawImage(mark, PAD, top, mw, MH);
       wx = PAD + mw + 26;
       ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(wx, mid - 26, 2, 52);
