@@ -208,6 +208,17 @@ function cleanExits(list, s) {
   return Object.fromEntries(Object.entries(out).slice(0, 50));
 }
 
+/** 2.21.0: a strategy's own size (% of the balance), leverage and trades at once; null removes it. */
+function cleanOwn(list, s) {
+  const out = { ...(s.own || {}) };
+  for (const [k, e] of Object.entries(list && typeof list === 'object' && !Array.isArray(list) ? list : {})) {
+    if (!/^[a-z0-9_-]{1,32}$/.test(k)) continue;
+    if (e === null) delete out[k];
+    else if (typeof e === 'object') out[k] = { pct: num(e.pct, 0.1, 100, out[k]?.pct ?? 1), lev: Math.round(num(e.lev, 1, 125, out[k]?.lev ?? 5)), max: Math.round(num(e.max, 1, LIMITS.maxOpenCap, out[k]?.max ?? 1)) };
+  }
+  return out;
+}
+
 function cleanSettings(b) {
   const s = db.settings;
   return {
@@ -237,6 +248,7 @@ function cleanSettings(b) {
     tp: pct(b.tp, s.tp, 0.1, 500),
     be: beRule(b.be, s.be),
     exits: cleanExits(b.exits, s),
+    own: cleanOwn(b.own, s),
     mode: s.mode, // changed only through /api/mode
   };
 }

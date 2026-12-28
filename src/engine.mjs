@@ -46,7 +46,7 @@ export const maxSide = () => {
   return n > 0 ? Math.min(LIMITS.maxOpenCap, n) : 0;
 };
 
-const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios', scalper: 'Scalper' };
+const STRATEGY_NAMES = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Smart Money', smartmoney: 'Smart Money', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios', scalper: 'Scalper', oscillator: 'Oscillator' };
 /** Strategies whose signals are never opened. Punk was removed in 2.7.7 and is back in 2.8.0 (PunkChainer, 2026-12-17):
  * its signals are only the entry (stop and targets as sent); the follow-ups of the owner's account are not sent. */
 export const REMOVED = new Set();
@@ -57,7 +57,11 @@ export const isPremium = (k) => PREMIUM.has(String(k || ''));
  * ways (PunkChainer, 2026-12-19: "los límites de cada estrategia no afectan a los otros, puede tener 10 en NeptuneX y 6 en
  * Scalper"). Smart Money as before, and the Scalper, whose limit is the one set when connecting it in Price Action. One
  * trade per pair still holds for every strategy (Bitunix one-way). */
-export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper' || (String(k || '') === 'neptunex' && nxMax() > 0);
+export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper' || Boolean(ownOf(k)) || (String(k || '') === 'neptunex' && nxMax() > 0);
+/** 2.21.0: a strategy's own { pct, lev, max } (settings.own), or null. */
+export const ownOf = (k) => (Object.hasOwn(db.settings.own || {}, String(k || '')) ? db.settings.own[String(k)] : null);
+/** Strategies opened only with their own size and exits, never with the general ones. */
+const NEEDS_OWN = new Set(['oscillator']);
 /** 2.10.0: the user's own number of NeptuneX trades at once (Ajustes; 0 = the one chosen in Price Action, 4 to start).
  * With a number it overrides Price Action's (PunkChainer, 2026-12-19: "pueden sobreescribir los settings desde su
  * cliente"): this client tells Price Action (referral.mjs reportLimits), NeptuneX goes outside the other limits like the
@@ -193,6 +197,8 @@ function findTrade(d, statuses = ['open', 'pending']) {
   // a follow-up that names its strategy only touches that strategy's trades (Smart Money may share a pair on its account)
   const k = d.strategy ? strategyOf(d) : null;
   if (k && live.some((x) => x.strategy === k)) live = live.filter((x) => x.strategy === k);
+  // Oscillator's follow-ups only by id: its close must never reach another strategy's trade on the same pair
+  if (NEEDS_OWN.has(k)) return live.find((x) => x.strategy === k && x.setupId === d.setupId);
   const bySetup = d.setupId ? live.find((x) => x.setupId === d.setupId) : null;
   // a close whose setupId does not match any trade (the strategy lost the opening's id, e.g. after a restart):
   // by pair and side, as tp and be (one active trade per pair, so it is unambiguous)
@@ -210,6 +216,7 @@ function noteStrategy(key) {
 /** Margin of one trade: a fixed USDT amount (never more than the balance) or a % of the balance. */
 // 2.11.0: the Scalper has its own % of the account (settings.scalperPct; 0 = the general accountPct)
 const pctFor = (s, strategy) => (String(strategy || '') === 'scalper' && Number(s.scalperPct) > 0 ? Number(s.scalperPct) : s.accountPct);
+const ownMargin = (balance, strategy) => balance * (ownOf(strategy).pct / 100);
 // 2.19.0: and its own fixed amount (settings.size.scalperUsdt; 0 = the general one)
 const usdtFor = (s, strategy) => (String(strategy || '') === 'scalper' && Number(s.size.scalperUsdt) > 0 ? Number(s.size.scalperUsdt) : Number(s.size.usdt) || 0);
 export const marginOf = (s, balance, strategy) => (s.size?.mode === 'usdt' ? Math.min(usdtFor(s, strategy), balance) : balance * (pctFor(s, strategy) / 100));
@@ -304,6 +311,7 @@ async function capDayLoss() {
 async function refuse(d, s) {
   if (db.trades.some((t) => t.setupId === d.setupId)) return 'ya recibida (no se repite)';
   if (!s.enabled && !d.manual) return 'el piloto automático está en pausa';
+  if (NEEDS_OWN.has(d.strategy) && (!ownOf(d.strategy) || s.exits?.[d.strategy]?.own !== true)) return 'no tiene su propio tamaño y sus salidas en tus ajustes';
   const premium = isPremium(d.strategy);
   const outside = ownLimit(d.strategy);
   if (premium && !d.manual && s.smart?.enabled === false) return 'Smart Money está desactivada en tus ajustes';
@@ -322,7 +330,7 @@ async function refuse(d, s) {
   const nSide = act.filter((t) => t.status === 'open' && t.side === side).length;
   if (!outside && maxSide() && nSide >= maxSide()) return `ya hay ${nSide} ${side} abiertas (máximo ${maxSide()} por dirección)`;
   // the user's own number for NeptuneX (2.10.0) and for the Scalper (2.18.0)
-  const own = d.strategy === 'neptunex' ? nxMax() : d.strategy === 'scalper' ? scalperMax() : 0;
+  const own = d.strategy === 'neptunex' ? nxMax() : d.strategy === 'scalper' ? scalperMax() : (ownOf(d.strategy)?.max ?? 0);
   if (own > 0) {
     const name = strategyName(d.strategy);
     const mine = live().filter((t) => t.strategy === d.strategy);
@@ -457,14 +465,22 @@ async function openTrade(d, s) {
 
   // NeptuneX's coin groups (2.7.0): a group with its own fixed leverage uses it; else the general setting
   const g = !d.manual && isNeptunexStrategy(d.strategy) ? s.groups?.[groupOf(d.coin)] : null;
-  const want = g?.fixed && Number(g.lev) > 0 ? Number(g.lev) : s.leverage.auto ? Number(d.leverage) || s.leverage.value : s.leverage.value;
+  const mineOwn = d.manual ? null : ownOf(d.strategy);
+  const want = mineOwn ? mineOwn.lev : g?.fixed && Number(g.lev) > 0 ? Number(g.lev) : s.leverage.auto ? Number(d.leverage) || s.leverage.value : s.leverage.value;
   const lev = Math.max(1, Math.min(Math.round(want), pair.maxLeverage));
   const account = accountFor(d.strategy);
   const balance = await balanceNow(s, account);
   // Smart Money: its own % of the account it trades on; the others: the user's size (% or fixed USDT)
-  const margin = isPremium(d.strategy) && !d.manual ? balance * (Number(s.smart?.pct ?? 10) / 100) : marginOf(s, balance, d.manual ? '' : d.strategy);
+  const margin = isPremium(d.strategy) && !d.manual ? balance * (Number(s.smart?.pct ?? 10) / 100) : mineOwn ? ownMargin(balance, d.strategy) : marginOf(s, balance, d.manual ? '' : d.strategy);
   const qty = floor((margin * lev) / entry, pair.qtyDecimals);
   if (!(qty > 0) || qty < pair.minQty) return log('skip', `${d.pair}: el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}). Sube el tamaño por operación.`);
+
+  // Bitunix is one-way: an order on a pair with a position opened outside this client would add to it or cut it
+  if (s.mode === 'real' && NEEDS_OWN.has(d.strategy)) {
+    const busy = await bitunix.positions(credsOf({ account }), d.pair).catch(() => null);
+    if (!busy) return log('skip', `${d.pair}: no pude comprobar tus posiciones en Bitunix; no se abre.`);
+    if (busy.some((x) => x.qty > 0)) return log('skip', `${d.pair}: ya tienes una posición en Bitunix en esa moneda; no se abre.`);
+  }
 
   // The strategy's partial TPs, each its share of the starting size (never leaving less than the minimum).
   let left = qty;
