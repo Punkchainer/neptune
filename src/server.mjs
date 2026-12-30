@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, addEvent, firstTime, saveSecrets, saveSettings, DEFAULT_SETTINGS, newHookSecret } from './store.mjs';
-import { closeManually, dayStopPublic, openManual, planManual, LIMITS, NX_MAX_CAP, log, onChange, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, onSignalUpdate, start, stats, strategyName } from './engine.mjs';
+import { closeManually, dayStopPublic, openManual, planManual, LIMITS, NX_MAX_CAP, log, onChange, oscillatorOn, onSignalBe, onSignalClose, onSignalOpen, onSignalTp, onSignalUpdate, start, stats, strategyName } from './engine.mjs';
 import { checkReferral, referralOk, referralOn, referralPublic, reportLimits, startLimits, startReferral } from './referral.mjs';
 import { sendTelegram, startNotify, telegramPublic } from './notify.mjs';
 import { chat as llmChat, chatStream as llmStream, llmPublic, test as llmTest } from './llm.mjs';
@@ -249,6 +249,8 @@ function cleanSettings(b) {
     sl: pct(b.sl, s.sl, 0.1, 50),
     tp: pct(b.tp, s.tp, 0.1, 500),
     be: beRule(b.be, s.be),
+    // 2.23.0: the switch of the panel was never saved
+    tp1: { ...s.tp1, be: typeof b.tp1?.be === 'boolean' ? b.tp1.be : s.tp1.be },
     exits: cleanExits(b.exits, s),
     own: cleanOwn(b.own, s),
     mode: s.mode, // changed only through /api/mode
@@ -319,8 +321,9 @@ const server = http.createServer(async (req, res) => {
         const scBefore = db.settings.scalperMax ?? 0;
         const halfBefore = db.settings.halfSide === true;
         const ownBefore = ownsExit('scalper');
+        const oscBefore = oscillatorOn();
         saveSettings(cleanSettings(b));
-        if ((db.settings.nxMax ?? 0) !== nxBefore || (db.settings.scalperMax ?? 0) !== scBefore || (db.settings.halfSide === true) !== halfBefore || ownsExit('scalper') !== ownBefore) reportLimits().catch(() => {});
+        if ((db.settings.nxMax ?? 0) !== nxBefore || (db.settings.scalperMax ?? 0) !== scBefore || (db.settings.halfSide === true) !== halfBefore || ownsExit('scalper') !== ownBefore || oscillatorOn() !== oscBefore) reportLimits().catch(() => {});
       } catch (e) {
         return send(res, 400, { error: e.message });
       }

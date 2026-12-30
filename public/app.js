@@ -16,7 +16,7 @@ const ago = (ms) => {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
   return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
 };
-const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios', scalper: 'Scalper' };
+const STRAT = { neptunex: 'NeptuneX', trail: 'NeptuneX', '3k': 'Estrategia 3K', bigcap: 'NeptuneX', phases: 'Pivot & Phases', manual: 'Manual', 'neptunex-ia': 'NeptuneX', grub: 'Trades de Grub', punk: 'Punk', propio: 'Trades propios', scalper: 'Scalper', oscillator: 'Oscillator' };
 const stratName = (k) => S?.strategies?.[k]?.name || STRAT[k] || String(k || 'Estrategia 3K');
 
 const I = {
@@ -851,6 +851,30 @@ const val = (v) => `<span class="val">${v}</span>`;
 
 /** The strategies to switch on / off: NeptuneX, Estrategia 3K, Punk (back in 2.8.0) and Scalper (2.9.0) always, plus any other seen ('trail' and 'bigcap',
  * the old names, count as NeptuneX: Big Cap became NeptuneX in 2.4.0, and 2.5.0 NeptuneX is its AI's 1h entries). */
+// 2.23.0: the Oscillator, off until the user turns it on here. Only then does Price Action send its trades to this client.
+const OSC = { pct: 1, lev: 10, max: 3 }; // proposed the first time
+const oscOn = (s) => s.follow?.oscillator !== false && Boolean(s.own?.oscillator) && s.exits?.oscillator?.own === true;
+function oscSwitch() {
+  if (oscOn(draft)) { draft.follow.oscillator = false; return; }
+  if (!confirm(`En la prueba con 3 años de datos, los avisos del Oscillator perdieron de media un 0,14 % por operación.${S.settings.mode === 'real' ? '\n\nEstás en modo REAL: abrirá operaciones con tu dinero en Bitunix.' : ''}\n\n¿Encenderlo? Se aplica al pulsar Guardar.`)) return;
+  draft.follow.oscillator = true;
+  (draft.own ??= {}).oscillator ??= { ...OSC };
+  const e = (draft.exits ??= {}).oscillator;
+  if (e?.own !== true) draft.exits.oscillator = { own: true, sl: { ...draft.sl, auto: true }, tp: { ...draft.tp, auto: true }, be: { ...draft.be, mode: 'off' } };
+}
+const oscSize = (o) => `Las que tenga abiertas a la vez pueden sumar hasta ${num((o.pct / 100) * o.lev * o.max * 100, 0)} % de tu saldo en posiciones.`;
+function oscSection(s) {
+  const on = oscOn(s);
+  const o = s.own?.oscillator || OSC;
+  return `<div class="set-sec">Oscillator</div>
+    ${group(
+      srow('Operar los avisos del Oscillator', on ? 'Encendido: cada aviso del oscilador en velas de 15 minutos y 1 hora abre una operación.' : 'Apagado: no se abre ninguna de sus operaciones.', `<button class="switch" role="switch" aria-checked="${on}" data-osc><span></span></button>`),
+      on ? srow('% de la cuenta', 'Margen de cada operación del Oscillator sobre tu saldo disponible.', numin('own.oscillator.pct', o.pct, '%')) : '',
+      on ? srow('Apalancamiento', 'El suyo propio, distinto del general.', numin('own.oscillator.lev', o.lev, 'x')) : '',
+      on ? srow('Operaciones a la vez', `${oscSize(o)} Va aparte de los otros límites.`, numin('own.oscillator.max', o.max, '')) : '',
+    )}
+    <p class="hint">Opera 19 monedas con el stop y el objetivo de cada aviso, y cierra a las 24 horas si no llegó a ninguno. En la prueba con 3 años de datos perdió de media un 0,14 % por operación: empieza en simulación y mira tus propios resultados. Necesita un webhook conectado en Price Action con plan Plus o Pro.</p>`;
+}
 function followList(seen) {
   const base = [['neptunex', { name: 'NeptuneX' }], ['3k', { name: 'Estrategia 3K' }], ['punk', { name: 'Punk' }], ['scalper', { name: 'Scalper' }]];
   const by = {};
@@ -860,7 +884,7 @@ function followList(seen) {
     by[k] = !o ? v : { ...o, signals: (o.signals || 0) + (v.signals || 0), lastSeen: [o.lastSeen, v.lastSeen].filter(Boolean).sort().pop() };
   }
   const out = base.map(([k, v]) => [k, { ...v, ...(by[k] || {}), name: v.name }]);
-  for (const [k, v] of Object.entries(by)) if (!out.some(([x]) => x === k) && !['phases', 'smartmoney', 'manual'].includes(k)) out.push([k, v]);
+  for (const [k, v] of Object.entries(by)) if (!out.some(([x]) => x === k) && !['phases', 'smartmoney', 'manual', 'oscillator'].includes(k)) out.push([k, v]);
   return out;
 }
 
@@ -925,6 +949,7 @@ function setPiloto() {
       s.smart?.enabled === false ? '' : srow('% de la cuenta', `Margen de cada operación de Smart Money sobre el saldo de ${S.secrets.smApiKey ? 'su propia cuenta' : 'tu cuenta'}. Con 10 % a 10x la posición es tu saldo entero.`, numin('smart.pct', s.smart?.pct ?? 10, '%')),
       s.smart?.enabled === false ? '' : srow('Cuenta', S.secrets.smApiKey ? 'Su propia cuenta de Bitunix: las señales van allí solas.' : 'La principal. Puedes darle su propia cuenta en Ajustes › Bitunix.', `<span class="tag ${S.secrets.smApiKey ? 'ok' : ''}">${S.secrets.smApiKey ? 'propia' : 'principal'}</span>`),
     )}
+    ${oscSection(s)}
     <div class="set-sec">Salidas generales</div>
     ${group(
       ...exitRows(s),
@@ -1252,6 +1277,7 @@ document.addEventListener('click', async (e) => {
     if (el.dataset.copyMsg) return copyText(chatLog[Number(el.dataset.copyMsg)]?.content || '');
     if (el.id === 'chatRetry') { if (chatLog.at(-1)?.role === 'assistant') chatLog.pop(); return answer(); }
     if (el.id === 'chatSend' && chatBusy) { chatAbort?.abort(); return; }
+    if (el.dataset.osc !== undefined) { oscSwitch(); return renderSettings(true); }
     if (el.dataset.sw) { setPath(draft, el.dataset.sw, !getPath(draft, el.dataset.sw)); return renderSettings(true); }
     if (el.dataset.seg) { const v = el.dataset.val; seedExits(el.dataset.seg); setPath(draft, el.dataset.seg, v === 'true' ? true : v === 'false' ? false : v); return renderSettings(true); }
     if (el.id === 'setSave') {

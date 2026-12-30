@@ -8,6 +8,7 @@ import { ownsExit } from './improvements.mjs';
 import crypto from 'node:crypto';
 import https from 'node:https';
 import { bitunix } from './bitunix.mjs';
+import { oscillatorOn } from './engine.mjs';
 import { db, load, save } from './store.mjs';
 
 export const referralOn = () => true;
@@ -169,7 +170,8 @@ export async function reportLimits() {
   // 2.18.0: and the Scalper's (settings.scalperMax, 0 = Price Action's)
   const sc = Math.min(10, Math.max(0, Math.round(Number(db.settings.scalperMax) || 0)));
   // 2.12.0: also the half-per-direction switch, which Price Action applies to NeptuneX and the Scalper for this webhook
-  await postSigned('limits', { nxMax: n, scalperMax: sc, halfSide: db.settings.halfSide === true, scalperOwnExit: ownsExit('scalper') });
+  await postSigned('limits', { nxMax: n, scalperMax: sc, halfSide: db.settings.halfSide === true, scalperOwnExit: ownsExit('scalper'),
+    oscillator: oscillatorOn() }); // 2.23.0: off unless the user turned it on
 }
 
 export function startLimits() {

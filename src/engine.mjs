@@ -63,6 +63,8 @@ export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper' || 
 export const ownOf = (k) => (Object.hasOwn(db.settings.own || {}, String(k || '')) ? db.settings.own[String(k)] : null);
 /** Strategies opened only with their own size and exits, never with the general ones. */
 const NEEDS_OWN = new Set(['oscillator']);
+/** 2.23.0: did the user turn the Oscillator on here? Price Action sends its trades only to the clients that say so. */
+export const oscillatorOn = () => follows('oscillator') && Boolean(ownOf('oscillator')) && db.settings.exits?.oscillator?.own === true;
 /** 2.10.0: the user's own number of NeptuneX trades at once (Ajustes; 0 = the one chosen in Price Action, 4 to start).
  * With a number it overrides Price Action's (PunkChainer, 2026-12-19: "pueden sobreescribir los settings desde su
  * cliente"): this client tells Price Action (referral.mjs reportLimits), NeptuneX goes outside the other limits like the

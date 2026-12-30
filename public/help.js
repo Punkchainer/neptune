@@ -71,6 +71,17 @@
     ])}
     <p>En <b>Piloto automático › Estrategias</b> eliges cuáles quieres recibir: las tres vienen <b>encendidas</b>. Si apagas una, sus señales nuevas se bloquean en tu cliente y no se abren; las operaciones que ya tenía abiertas siguen hasta cerrarse. Las plazas de <b>operaciones a la vez</b> son una sola bolsa: las que deja libres la estrategia apagada las usan las demás. Ahí ves también cuántas señales envió cada una y cuándo llegó la última. En <b>Trading</b>, el resultado de cada una.</p>`);
 
+  add('Piloto automático', 'oscillator', 'Oscillator',
+    'Opera los avisos del Agente Oscillator. Viene apagado: lo enciendes tú.',
+    `${steps([
+      ['Enciéndelo', 'En <b>Ajustes › Señales › Oscillator</b> activa el interruptor y pulsa <b>Guardar</b>.'],
+      ['Elige tu tamaño', 'Tiene su propio % de la cuenta, apalancamiento y máximo de operaciones a la vez. Se propone 1 %, 10x y 3.'],
+      ['Mira tus resultados', 'En <b>Resultado por estrategia</b>. Con «De cero» empiezas una prueba nueva solo del Oscillator.'],
+    ])}
+    <p>Lee 19 monedas cada 15 minutos. Los avisos de impulso alcista y de rebote desde sobreventa abren <b>long</b>; los de rebote desde sobrecompra y giro a la baja abren <b>short</b>. Cada operación lleva su stop (2 veces el movimiento medio de la vela) y un objetivo 1,5 veces más lejos, y se cierra a las 24 horas si no llegó a ninguno.</p>
+    ${note('warn', 'No ha demostrado ganar', 'En la prueba con 3 años de datos, estos avisos perdieron de media un 0,14 % por operación, contando comisiones. Empieza en simulación y con poco tamaño.')}
+    <p>Al apagarlo no se abren más. Las que ya estaban abiertas siguen con su stop, su objetivo y el cierre a las 24 horas.</p>`);
+
   add('Piloto automático', 'ajustes', 'Tus ajustes',
     'Lo único que cambias. Valen para las operaciones nuevas.',
     table(['Ajuste', 'Estrategia', 'Tu %'], [
