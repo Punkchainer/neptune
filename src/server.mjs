@@ -3,6 +3,7 @@
 // real), serves the dashboard and the assistant (any OpenAI-compatible LLM). Node 20+, no dependencies.
 import { decide, improvementsPublic, ownsExit } from './improvements.mjs';
 import { COIN_GROUPS } from './groups.mjs';
+import { resetResults, runsPublic } from './results.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -118,6 +119,7 @@ function snapshot() {
     trades: db.trades.slice(-150).reverse(),
     events: db.events.slice(0, 120),
     stats: stats(),
+    runs: runsPublic(),
     dayStop: dayStopPublic(),
     version: VERSION,
     update: updatePublic(),
@@ -344,6 +346,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p === '/api/settings/reset') {
       saveSettings({ ...DEFAULT_SETTINGS, mode: db.settings.mode, paperBalance: db.settings.paperBalance, llm: db.settings.llm, telegram: db.settings.telegram });
       reportLimits().catch(() => {});
+      return send(res, 200, snapshot());
+    }
+    // 2.22.0: «Empezar de cero»: the results count from now on; no trade is deleted or touched
+    if (req.method === 'POST' && p === '/api/results/reset') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const { mode } = db.settings;
+      if (b.mode !== mode) return send(res, 409, { error: 'El modo ha cambiado. Vuelve a intentarlo.' });
+      const strategy = b.strategy ? String(b.strategy) : null;
+      if (strategy && !db.trades.some((t) => (t.strategy || '3k') === strategy)) return send(res, 400, { error: 'No conozco esa estrategia.' });
+      const balance = mode === 'paper' && !strategy && b.balance !== undefined && b.balance !== null ? Number(b.balance) : null;
+      if (balance !== null && !(balance >= 10 && balance <= 1e9)) return send(res, 400, { error: 'El saldo tiene que ser de 10 USDT o más.' });
+      const run = resetResults({ mode, strategy, balance, name: String(b.name || '').trim().slice(0, 60) });
+      log('info', `Resultados desde cero (${mode === 'real' ? 'real' : 'simulación'}${strategy ? `, ${strategyName(strategy)}` : ''}).${run ? ` Prueba guardada en Historial: ${run.trades} operaciones.` : ''}`);
       return send(res, 200, snapshot());
     }
     if (req.method === 'PUT' && p === '/api/secrets') {

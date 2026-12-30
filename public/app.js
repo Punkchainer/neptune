@@ -508,7 +508,7 @@ function trading() {
   ${thinkBar()}
 
   <section class="card">
-    <div class="card-h"><div><div class="k">ROI</div><h3>Rendimiento</h3><p>Abierto ${usd(openPnl)} · Realizado ${usd(st.pnl)} · ${st.trades} cerradas</p></div><div class="card-act"><span class="badge">${usd(st.pnl)}</span><button class="show-btn" data-chart-tog>${chartOpen ? 'Ocultar' : 'Mostrar'}</button></div></div>
+    <div class="card-h run-h"><div><div class="k">ROI</div><h3>Rendimiento</h3><p>Abierto ${usd(openPnl)} · Realizado ${usd(st.pnl)} · ${st.trades} cerradas</p><p class="dim">${sinceText()}</p></div><div class="card-act"><button class="x-btn" data-reset="">Empezar de cero</button><span class="badge">${usd(st.pnl)}</span><button class="show-btn" data-chart-tog>${chartOpen ? 'Ocultar' : 'Mostrar'}</button></div></div>
     <div class="tiles">${tile('P&L en vivo', usd(openPnl), tone(openPnl))}${tile('Realizado', usd(st.pnl), tone(st.pnl))}${tile('Ganadoras', st.wins, 'up')}${tile('Perdedoras', st.losses, 'down')}</div>
     ${chartOpen ? `<div class="chart">
       <div class="chart-h"><div><div>Progresión del resultado</div><div class="dim">Curva del resultado realizado acumulado.</div></div>
@@ -541,10 +541,10 @@ function trading() {
 
   <div class="grid2">
     <section class="card">
-      <div class="card-h"><div><div class="k">Estrategias</div><h3>Resultado por estrategia</h3></div></div>
+      <div class="card-h"><div><div class="k">Estrategias</div><h3>Resultado por estrategia</h3><p>${sinceText()}</p></div></div>
       ${Object.keys(st.byStrategy).length ? `<div class="list">
-        <div class="row head bystrat"><span>Estrategia</span><span class="md-hide">Ops</span><span>Acierto</span><span>Resultado</span></div>
-        ${Object.entries(st.byStrategy).map(([k, v]) => `<div class="row bystrat"><span>${esc(stratName(k))}</span><span class="md-hide">${v.trades}</span><span>${Math.round((v.wins / v.trades) * 100)}%</span><span class="${tone(v.pnl)}">${usd(v.pnl)}</span></div>`).join('')}
+        <div class="row head bystrat"><span>Estrategia</span><span class="md-hide">Ops</span><span>Acierto</span><span>Resultado</span><span></span></div>
+        ${Object.entries(st.byStrategy).map(([k, v]) => `<div class="row bystrat"><span>${esc(stratName(k))}</span><span class="md-hide">${v.trades}</span><span>${Math.round((v.wins / v.trades) * 100)}%</span><span class="${tone(v.pnl)}">${usd(v.pnl)}</span><button class="x-btn" data-reset="${esc(k)}" title="${S.runs.by[k] ? `Cuenta desde ${when(S.runs.by[k])}` : 'Empezar esta estrategia de cero'}">De cero</button></div>`).join('')}
       </div>` : '<div class="empty">Aún no hay operaciones cerradas</div>'}
     </section>
     <section class="card">
@@ -554,11 +554,51 @@ function trading() {
   </div>`;
 }
 
+// ------------------------------------------------------------------ results by test (2.22.0)
+
+const FEW = 50; // fewer closed trades than this say little about a configuration
+const modeName = (m) => (m === 'real' ? 'Real' : 'Simulación');
+const when = (ms) => `${day(ms)} ${time(ms)}`;
+const sinceText = () => `${modeName(S.settings.mode)}${S.runs.since ? ` · desde ${when(S.runs.since)}` : ''}${S.runs.partial ? ' · últimas 500 guardadas' : ''}`;
+
+let resetFor = null; // { strategy: key or null, mode } of the window
+function openReset(strategy) {
+  const real = S.settings.mode === 'real';
+  resetFor = { strategy: strategy || null, mode: S.settings.mode };
+  const n = strategy ? S.stats.byStrategy[strategy]?.trades || 0 : S.stats.trades;
+  $('#resetBox').innerHTML = `<h3>Empezar de cero${strategy ? ` · ${esc(stratName(strategy))}` : ''}</h3>
+    <p>Los resultados de <b>${strategy ? esc(stratName(strategy)) : 'todas las estrategias'}</b> en <b>${real ? 'real' : 'simulación'}</b> empiezan a contar desde ahora.${n ? ` La prueba de hasta hoy (${n} ${n === 1 ? 'operación' : 'operaciones'}) se guarda en Historial con sus ajustes.` : ''}</p>
+    <p class="mut">No se borra ninguna operación. Las que están abiertas siguen igual, pero no cuentan en la prueba nueva. Tu pérdida máxima del día no cambia.</p>
+    ${n ? '<div class="field"><label>Nombre de la prueba que termina (opcional)</label><input class="input" id="resetName" maxlength="60" autocomplete="off" placeholder="Por ejemplo: take profit 1,5 % a 10x" /></div>' : ''}
+    ${!real && !strategy ? `<div class="field"><label>Saldo de la simulación para empezar (USDT)</label><input class="input" id="resetBal" inputmode="decimal" autocomplete="off" value="${esc(String(S.runs.balance).replace('.', ','))}" /></div>` : ''}
+    <div class="dlg-act"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="resetGo">Empezar de cero</button></div>`;
+  $('#resetModal').hidden = false;
+}
+
+const openRuns = new Set(); // the saved tests with their settings unfolded
+function runsCard() {
+  const list = S.runs.list;
+  return `<section class="card">
+    <div class="card-h run-h"><div><div class="k">Comparar</div><h3>Pruebas guardadas</h3><p>Cada vez que empiezas de cero, la prueba anterior se guarda aquí con sus ajustes. El ROI es el resultado sobre el margen usado: sirve para comparar pruebas de distinto tamaño.</p></div><div class="card-act"><button class="show-btn" data-reset="">Empezar de cero</button></div></div>
+    ${list.length ? `<div class="list">
+      <div class="row head runs"><span>Prueba</span><span class="md-hide">Ops</span><span class="md-hide">Acierto</span><span class="md-hide">ROI</span><span>Resultado</span><span></span></div>
+      ${list.map((r) => `<div class="row runs">
+        <span class="sym"><b>${esc(r.name || (r.strategy ? stratName(r.strategy) : 'Todas las estrategias'))}</b><small>${modeName(r.mode)}${r.name ? ` · ${esc(r.strategy ? stratName(r.strategy) : 'todas')}` : ''} · ${when(r.from)} a ${when(r.to)}</small>
+          <small class="run-m">${r.trades} ops · ${Math.round((r.wins / r.trades) * 100)}% acierto · ROI ${pctf(r.roi)}</small>
+          ${r.trades < FEW ? `<small class="wait">Menos de ${FEW} operaciones: aún no dice mucho</small>` : ''}${r.changed ? '<small class="wait">Cambiaste ajustes durante la prueba</small>' : ''}${r.partial ? '<small class="wait">Solo las últimas operaciones: Neptune guarda 500</small>' : ''}</span>
+        <span class="md-hide">${r.trades}</span><span class="md-hide">${Math.round((r.wins / r.trades) * 100)}%</span><span class="md-hide ${tone(r.roi)}">${pctf(r.roi)}</span><span class="${tone(r.pnl)}">${usd(r.pnl)}</span>
+        <span class="row-act"><button class="x-btn" data-run="${esc(r.id)}">${openRuns.has(r.id) ? 'Ocultar' : 'Ajustes'}</button></span>
+        ${openRuns.has(r.id) ? `<div class="run-conf"><div>${r.conf.map((c) => `<span class="tp">${esc(c)}</span>`).join('')}</div>${Object.keys(r.by || {}).length ? `<div>${Object.entries(r.by).map(([k, v]) => `<span class="tp">${esc(stratName(k))}: ${v.trades} ops · ${Math.round((v.wins / v.trades) * 100)}% · <b class="${tone(v.pnl)}">${usd(v.pnl)}</b></span>`).join('')}</div>` : ''}</div>` : ''}
+      </div>`).join('')}</div>` : '<div class="empty">Aún no hay pruebas guardadas</div>'}
+  </section>`;
+}
+
 function historial() {
   const st = S.stats;
   const closed = S.trades.filter((t) => t.status === 'closed' || t.status === 'cancelled');
   return `<div class="ut-head"><div><h1>Historial</h1><p>Todas las operaciones cerradas y las entradas que no llegaron a llenarse.</p></div></div>
-  <div class="pills">${pill('Cerradas', st.trades)}${pill('Resultado', usd(st.pnl), tone(st.pnl))}${pill('Acierto', `${num(st.winRate * 100, 1)}%`)}${pill('Ganadoras', st.wins, 'up')}${pill('Perdedoras', st.losses, 'down')}</div>
+  <div class="pills">${pill('Cerradas', st.trades)}${pill('Resultado', usd(st.pnl), tone(st.pnl))}${pill('Acierto', `${num(st.winRate * 100, 1)}%`)}${pill('Ganadoras', st.wins, 'up')}${pill('Perdedoras', st.losses, 'down')}${pill('Cuenta', sinceText())}</div>
+  ${runsCard()}
   <section class="card">
     <div class="card-h"><div><div class="k">Archivo</div><h3>Historial</h3></div><span class="pill">${closed.length}</span></div>
     ${closed.length ? `<div class="list">
@@ -1133,7 +1173,8 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (man) closeManual();
+    if (!$('#resetModal').hidden) $('#resetModal').hidden = true;
+    else if (man) closeManual();
     else if (tradeOpen) { $('#trade').hidden = true; tradeOpen = null; }
     else if (!$('#stream').hidden) $('#stream').hidden = true;
     else if (setTab) closeSettings();
@@ -1261,6 +1302,17 @@ document.addEventListener('click', async (e) => {
       return $('#realConfirm').focus();
     }
     if (el.id === 'realGo') { S = await api('POST', '/api/mode', { mode: 'real', confirm: $('#realConfirm').value }); $('#realModal').hidden = true; toast('Modo REAL activado'); if (setTab) renderSettings(); return rerender(); }
+    if (el.dataset.reset !== undefined) return openReset(el.dataset.reset);
+    if (el.dataset.run) { openRuns.has(el.dataset.run) ? openRuns.delete(el.dataset.run) : openRuns.add(el.dataset.run); return rerender(); }
+    if (el.id === 'resetGo') {
+      const bal = $('#resetBal') ? Number($('#resetBal').value.trim().replace(',', '.')) : undefined;
+      if (bal !== undefined && !(bal >= 10)) return toast('El saldo tiene que ser de 10 USDT o más', true);
+      el.disabled = true;
+      try { S = await api('POST', '/api/results/reset', { ...resetFor, name: $('#resetName')?.value || '', balance: bal }); } finally { el.disabled = false; }
+      $('#resetModal').hidden = true;
+      toast('Los resultados empiezan de cero');
+      return rerender();
+    }
     if (el.dataset.close !== undefined) { el.closest('.dlg').hidden = true; return; }
     if (el.dataset.share) return shareCard(el.dataset.share);
     if (el.dataset.closeTrade) { if (!confirm('¿Cerrar o cancelar esta operación?')) return; S = await api('POST', `/api/trades/${el.dataset.closeTrade}/close`); toast('Hecho'); return rerender(); }

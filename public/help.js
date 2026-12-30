@@ -97,6 +97,17 @@
     <p>Por ejemplo: el Scalper con el <b>stop de la estrategia</b> y un <b>take profit del 1,5 %</b>, y NeptuneX con el stop y los TPs parciales de la estrategia. Pulsa <b>Guardar</b> al terminar.</p>
     <p>Los % son del <b>precio</b>, sin contar el apalancamiento: un 1,5 % a 20x es un 30 % del margen. Vale para las operaciones nuevas; las que ya están abiertas siguen con lo que tenían. Las operaciones manuales usan siempre las generales, y <b>Break-even en TP1</b> es común a todas.</p>`);
 
+  add('Piloto automático', 'pruebas', 'Empezar de cero y comparar pruebas',
+    'Pon los resultados a cero, cambia los ajustes y compara qué configuración va mejor.',
+    `${steps([
+      ['Empieza de cero', 'En <b>Unified Trading › Rendimiento</b> pulsa <b>Empezar de cero</b> para todas las estrategias, o <b>De cero</b> en la fila de una sola. En simulación, si empiezas todo de cero, también eliges el saldo.'],
+      ['Cambia los ajustes', 'Pon la configuración que quieres probar en <b>Ajustes › Señales</b> y déjala trabajar sin tocarla.'],
+      ['Compara', 'Al empezar de cero otra vez, la prueba que termina se guarda en <b>Historial › Pruebas guardadas</b> con sus fechas, ajustes, operaciones, acierto y resultado.'],
+    ])}
+    <p>No se borra ninguna operación. Las que estaban abiertas al empezar siguen con su stop y su objetivo, pero no cuentan en la prueba nueva, porque se abrieron con los ajustes de antes. En simulación, su resultado sí se suma al saldo. Tu <b>pérdida máxima del día</b> sigue contando todo lo de hoy.</p>
+    <p>La <b>simulación</b> y el <b>modo real</b> llevan resultados separados: ves los del modo que tienes puesto.</p>
+    ${note('info', 'Cuántas operaciones hacen falta', 'Con menos de 50 operaciones cerradas el resultado depende mucho de la suerte. Compara mejor el <b>ROI</b> (resultado sobre el margen usado) que los USDT si cambiaste el tamaño, y recuerda que dos pruebas en fechas distintas vivieron mercados distintos.')}`);
+
   add('Piloto automático', 'seguridad-fija', 'Límites de seguridad',
     'Fijos para todos: no se pueden desactivar.',
     table(['Límite', 'Valor'], [

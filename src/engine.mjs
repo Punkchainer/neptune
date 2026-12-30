@@ -12,6 +12,7 @@
 // 'paper' simulates every fill on live Bitunix prices; 'real' places the orders on the user's
 // Bitunix account (stop and target live on the exchange even if the client stops).
 import { ownsExit } from './improvements.mjs';
+import { counted, movedToday } from './results.mjs';
 import { groupOf, groupName, isNeptunexStrategy } from './groups.mjs';
 import { referralOk, releaseSlot, reportProfit } from './referral.mjs';
 import crypto from 'node:crypto';
@@ -155,8 +156,9 @@ function book(t, price, qty, why) {
   }
 }
 
+/** 2.22.0: of the current mode only (simulation and real never add up) and since its last «Empezar de cero». */
 export function stats() {
-  const closed = db.trades.filter((t) => t.status === 'closed');
+  const closed = counted();
   const wins = closed.filter((t) => t.realized > 0).length;
   const today = closed.filter((t) => t.closedAt >= dayStart());
   let eq = 0;
@@ -184,6 +186,7 @@ export function stats() {
       return m > 0 ? (today.reduce((s, t) => s + t.realized, 0) / m) * 100 : 0;
     })(),
     byStrategy: by,
+    since: db.runs.cuts[db.settings.mode === 'real' ? 'real' : 'paper'].at,
     curve: [...closed].sort((a, b) => a.closedAt - b.closedAt).slice(-300).map((t) => [t.closedAt, +(eq += t.realized).toFixed(4)]),
   };
 }
@@ -258,7 +261,8 @@ function dayLossWhy(s, account, balance) {
   const used = s.mode === 'real'
     ? act.reduce((a, t) => a + (Number(t.margin) || 0) * (t.status === 'open' && t.qty > 0 ? t.qtyOpen / t.qty : 1), 0)
     : act.reduce((a, t) => a + (Number(t.realized) || 0), 0);
-  const start = balance + used - sum;
+  // a simulated balance set again today with «Empezar de cero» neither lifts the limit nor reaches it
+  const start = balance + used - sum - (s.mode === 'paper' ? movedToday() : 0);
   return start > 0 && worst >= start * (pct / 100) ? `llegaste a tu pérdida máxima del día (${fmtNum(pct)} % de la cuenta)` : null;
 }
 const fmtNum = (n) => String(+Number(n).toFixed(2)).replace('.', ',');

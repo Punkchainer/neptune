@@ -39,7 +39,8 @@ function context() {
     },
     limites_fijos: { ...LIMITS, maxOpen: undefined, maxOpenCap: undefined, una_por_par: true },
     estrategias: Object.entries(db.strategies).map(([k, v]) => ({ clave: k, nombre: v.name, señales: v.signals })),
-    estadisticas: { cerradas: st.trades, acierto: `${Math.round(st.winRate * 100)} %`, resultado_usdt: +st.pnl.toFixed(2), hoy_usdt: +st.todayPnl.toFixed(2) },
+    // of the current mode, since the last «Empezar de cero»
+    estadisticas: { desde: st.since ? new Date(st.since).toISOString() : 'el principio', cerradas: st.trades, acierto: `${Math.round(st.winRate * 100)} %`, resultado_usdt: +st.pnl.toFixed(2), hoy_usdt: +st.todayPnl.toFixed(2) },
     activas: act.map(trade),
     ultimas_cerradas: closed.map(trade),
     registro: db.events.slice(0, 25).map((e) => `${new Date(e.at).toISOString().slice(11, 19)} ${e.text || e.event}`),

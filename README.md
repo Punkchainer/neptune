@@ -39,6 +39,7 @@
 - **Límites fijos de seguridad:** una operación por par y señales caducadas a los 180 s.
 - **Pérdida máxima del día (2.20.0, opcional):** en % de la cuenta, en USDT o las dos; desactivada por defecto. Al llegar no se abren más señales hasta las 00:00 UTC; las operaciones abiertas siguen con su stop y su objetivo.
 - **Panel web estilo NeptuneX Unified Trading:** saldo y P&L, rendimiento y curva, operaciones abiertas, actividad en vivo, resultado por estrategia e historial.
+- **Pruebas:** «Empezar de cero» pone los resultados a cero (todos o los de una estrategia) sin borrar operaciones, y guarda la prueba anterior con sus ajustes para compararla. Simulación y real van separadas.
 - **Operaciones manuales:** un ticket con el par, Long/Short y todos los valores calculados con precios reales (entrada, cantidad, margen, stop, objetivo, break-even, pérdida al stop, ganancia al objetivo y ratio) antes de confirmar.
 - **Opera desde el chat:** escribe «abre SOL long», «short ETH» o «cierra BTC»; el chat enseña los números reales y solo envía la orden cuando pulsas Confirmar.
 - **Avisos por Telegram:** con tu propio bot, al abrir, cerrar, pasar a break-even y (opcional) en cada TP. La guía está en Ayuda › Avisos por Telegram.
@@ -321,6 +322,7 @@ Para dejarlo siempre encendido, usa `systemd` o `pm2`. Con `NEPTUNE_SUPERVISED=1
 | `src/engine.mjs` | Piloto automático: estrategias, tamaño, orden limit, TPs, break-even y cierres. |
 | `src/llm.mjs` | Asistente: cualquier API de chat compatible con OpenAI, con el contexto del cliente. Solo lectura. |
 | `src/bitunix.mjs` | Cliente firmado de la API de futuros de Bitunix. |
+| `src/results.mjs` | «Empezar de cero»: desde cuándo cuentan los resultados y las pruebas guardadas. |
 | `src/store.mjs` | Guardado en JSON con escrituras atómicas (`DATA_DIR`). |
 | `src/password.mjs` | Recuperar la contraseña del panel. |
 | `public/` | El panel: HTML, CSS y JavaScript sin compilar, con el centro de ayuda (`help.js`). |

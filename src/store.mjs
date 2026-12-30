@@ -126,7 +126,18 @@ export const db = {
   trades: load('trades', []),
   events: load('events', []),
   seen: load('seen', []),
+  runs: loadRuns(),
 };
+
+/** 2.22.0: where the results count from in each mode, and the summaries of the saved tests (src/results.mjs). */
+function loadRuns() {
+  const r = load('runs', {});
+  const cut = (c) => ({ at: Number(c?.at) || 0, by: c?.by || {}, conf: c?.conf || null, confBy: c?.confBy || {}, balance: Number(c?.balance) || 0 });
+  return { cuts: { paper: cut(r?.cuts?.paper), real: cut(r?.cuts?.real) }, moved: r?.moved || null, list: Array.isArray(r?.list) ? r.list : [] };
+}
+export function saveRuns() {
+  save('runs', db.runs);
+}
 
 // The trades opened from a Grub post, which came as Punk, are Grub's (their follow-ups name 'grub', see
 // engine.strategyOf). Punk itself is back in 2.8.0 (PunkChainer, 2026-12-17) and stays in the strategies list.
