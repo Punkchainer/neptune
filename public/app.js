@@ -852,7 +852,7 @@ const val = (v) => `<span class="val">${v}</span>`;
 /** The strategies to switch on / off: NeptuneX, Estrategia 3K, Punk (back in 2.8.0) and Scalper (2.9.0) always, plus any other seen ('trail' and 'bigcap',
  * the old names, count as NeptuneX: Big Cap became NeptuneX in 2.4.0, and 2.5.0 NeptuneX is its AI's 1h entries). */
 // 2.23.0: the Oscillator, off until the user turns it on here. Only then does Price Action send its trades to this client.
-const OSC = { pct: 1, lev: 10, max: 3 }; // proposed the first time
+const OSC = { pct: 1, lev: 10, max: 3, mode: 'pct', usdt: 20 }; // proposed the first time
 const oscOn = (s) => s.follow?.oscillator !== false && Boolean(s.own?.oscillator) && s.exits?.oscillator?.own === true;
 function oscSwitch() {
   if (oscOn(draft)) { draft.follow.oscillator = false; return; }
@@ -862,14 +862,17 @@ function oscSwitch() {
   const e = (draft.exits ??= {}).oscillator;
   if (e?.own !== true) draft.exits.oscillator = { own: true, sl: { ...draft.sl, auto: true }, tp: { ...draft.tp, auto: true }, be: { ...draft.be, mode: 'off' } };
 }
-const oscSize = (o) => `Las que tenga abiertas a la vez pueden sumar hasta ${num((o.pct / 100) * o.lev * o.max * 100, 0)} % de tu saldo en posiciones.`;
+const oscFixed = (o) => o.mode === 'usdt';
+const oscSize = (o) => oscFixed(o) ? `Las que tenga abiertas a la vez pueden sumar hasta ${num((o.usdt ?? OSC.usdt) * o.lev * o.max, 0)} USDT en posiciones.` : `Las que tenga abiertas a la vez pueden sumar hasta ${num((o.pct / 100) * o.lev * o.max * 100, 0)} % de tu saldo en posiciones.`;
 function oscSection(s) {
   const on = oscOn(s);
   const o = s.own?.oscillator || OSC;
   return `<div class="set-sec">Oscillator</div>
     ${group(
       srow('Operar los avisos del Oscillator', on ? 'Encendido: cada aviso del oscilador en velas de 15 minutos y 1 hora abre una operación.' : 'Apagado: no se abre ninguna de sus operaciones.', `<button class="switch" role="switch" aria-checked="${on}" data-osc><span></span></button>`),
-      on ? srow('% de la cuenta', 'Margen de cada operación del Oscillator sobre tu saldo disponible.', numin('own.oscillator.pct', o.pct, '%')) : '',
+      on ? srow('Tamaño por operación', 'El suyo propio: un % de tu saldo disponible o siempre la misma cantidad.', seg('own.oscillator.mode', oscFixed(o) ? 'usdt' : 'pct', [['pct', '% cuenta'], ['usdt', 'USDT fijo']])) : '',
+      on && !oscFixed(o) ? srow('% de la cuenta', 'Margen de cada operación del Oscillator sobre tu saldo disponible.', numin('own.oscillator.pct', o.pct, '%')) : '',
+      on && oscFixed(o) ? srow('Margen por operación', 'Lo que pone de margen en cada operación; con el apalancamiento, la posición es mayor. Si te queda menos saldo disponible, usa el que quede.', numin('own.oscillator.usdt', o.usdt ?? OSC.usdt, 'USDT')) : '',
       on ? srow('Apalancamiento', 'El suyo propio, distinto del general.', numin('own.oscillator.lev', o.lev, 'x')) : '',
       on ? srow('Operaciones a la vez', `${oscSize(o)} Va aparte de los otros límites.`, numin('own.oscillator.max', o.max, '')) : '',
     )}

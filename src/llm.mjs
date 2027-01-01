@@ -23,6 +23,8 @@ function context() {
     ajustes: {
       cuenta_por_operacion: s.size?.mode === 'usdt' ? `${s.size.usdt} USDT fijos` : `${s.accountPct} %`,
       cuenta_por_operacion_scalper: s.size?.mode === 'usdt' ? `${s.size.scalperUsdt || s.size.usdt} USDT fijos` : `${s.scalperPct || s.accountPct} %`,
+      // 2.24.0: the strategies with their own size (Oscillator); they do not use the general one
+      tamano_propio_por_estrategia: Object.fromEntries(Object.entries(s.own || {}).map(([k, o]) => [strategyName(k), { margen_por_operacion: o.mode === 'usdt' ? `${o.usdt} USDT fijos` : `${o.pct} %`, apalancamiento: `${o.lev}x`, a_la_vez: o.max }])),
       operaciones_a_la_vez: maxOpen(),
       maximo_por_direccion: db.settings.maxSide || 'sin límite',
       perdida_maxima_del_dia: [s.dayLoss?.pct > 0 && `${s.dayLoss.pct} % de la cuenta`, s.dayLoss?.usdt > 0 && `${s.dayLoss.usdt} USDT`].filter(Boolean).join(' o ') || 'desactivada',

@@ -29,6 +29,7 @@ function sum(list) {
   return { trades: list.length, wins, pnl: +pnl.toFixed(4), roi: margin > 0 ? +((pnl / margin) * 100).toFixed(2) : 0 };
 }
 
+const ownSize = (o) => (o.mode === 'usdt' ? `${es(o.usdt)} USDT` : `${es(o.pct)} %`);
 /** The settings that change a result, in words, for a strategy (or the general ones). Never keys or tokens. */
 function confOf(strategy) {
   const s = db.settings;
@@ -42,7 +43,7 @@ function confOf(strategy) {
   const pct = strategy === 'scalper' && s.scalperPct > 0 ? s.scalperPct : s.accountPct;
   const max = strategy === 'neptunex' && s.nxMax > 0 ? s.nxMax : strategy === 'scalper' ? s.scalperMax || 'el de Price Action' : s.maxOpen || LIMITS.maxOpen;
   const out = [
-    `Tamaño: ${own ? `${es(own.pct)} %` : s.size.mode === 'usdt' ? `${es(usdt)} USDT` : `${es(pct)} %`}`,
+    `Tamaño: ${own ? ownSize(own) : s.size.mode === 'usdt' ? `${es(usdt)} USDT` : `${es(pct)} %`}`,
     `Apalancamiento: ${own ? `${own.lev}x` : s.leverage.auto ? 'estrategia' : `${s.leverage.value}x`}`,
     ...exits(strategy ? withExits(s, strategy) : s),
     `A la vez: ${own ? own.max : max}`,
@@ -58,7 +59,7 @@ function confOf(strategy) {
     if (s.size.mode === 'usdt' ? s.size.scalperUsdt > 0 : s.scalperPct > 0) out.push(`Tamaño del Scalper: ${s.size.mode === 'usdt' ? `${es(s.size.scalperUsdt)} USDT` : `${es(s.scalperPct)} %`}`);
     if (s.nxMax > 0) out.push(`Máximo NeptuneX: ${s.nxMax}`);
     if (s.scalperMax > 0) out.push(`Máximo Scalper: ${s.scalperMax}`);
-    for (const [k, o] of Object.entries(s.own || {})) out.push(`${strategyName(k)}: ${es(o.pct)} %, ${o.lev}x, ${o.max} a la vez`);
+    for (const [k, o] of Object.entries(s.own || {})) out.push(`${strategyName(k)}: ${ownSize(o)}, ${o.lev}x, ${o.max} a la vez`);
     for (const [k, e] of Object.entries(s.exits || {})) if (e.own === true) out.push(`Salidas de ${strategyName(k)}: ${exits(withExits(s, k)).join(', ')}`);
     const off = Object.entries(s.follow || {}).filter(([, v]) => v === false).map(([k]) => strategyName(k));
     if (off.length) out.push(`Apagadas: ${off.join(', ')}`);

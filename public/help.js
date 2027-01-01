@@ -75,7 +75,7 @@
     'Opera los avisos del Agente Oscillator. Viene apagado: lo enciendes tú.',
     `${steps([
       ['Enciéndelo', 'En <b>Ajustes › Señales › Oscillator</b> activa el interruptor y pulsa <b>Guardar</b>.'],
-      ['Elige tu tamaño', 'Tiene su propio % de la cuenta, apalancamiento y máximo de operaciones a la vez. Se propone 1 %, 10x y 3.'],
+      ['Elige tu tamaño', 'Tiene su propio tamaño (un % de la cuenta o una cantidad fija en USDT), apalancamiento y máximo de operaciones a la vez. Se propone 1 %, 10x y 3.'],
       ['Mira tus resultados', 'En <b>Resultado por estrategia</b>. Con «De cero» empiezas una prueba nueva solo del Oscillator.'],
     ])}
     <p>Lee 19 monedas cada 15 minutos. Los avisos de impulso alcista y de rebote desde sobreventa abren <b>long</b>; los de rebote desde sobrecompra y giro a la baja abren <b>short</b>. Cada operación lleva su stop (2 veces el movimiento medio de la vela) y un objetivo 1,5 veces más lejos, y se cierra a las 24 horas si no llegó a ninguno.</p>

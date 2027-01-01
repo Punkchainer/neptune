@@ -59,7 +59,7 @@ export const isPremium = (k) => PREMIUM.has(String(k || ''));
  * Scalper"). Smart Money as before, and the Scalper, whose limit is the one set when connecting it in Price Action. One
  * trade per pair still holds for every strategy (Bitunix one-way). */
 export const ownLimit = (k) => isPremium(k) || String(k || '') === 'scalper' || Boolean(ownOf(k)) || (String(k || '') === 'neptunex' && nxMax() > 0);
-/** 2.21.0: a strategy's own { pct, lev, max } (settings.own), or null. */
+/** 2.21.0: a strategy's own { pct, lev, max, mode, usdt } (settings.own), or null. */
 export const ownOf = (k) => (Object.hasOwn(db.settings.own || {}, String(k || '')) ? db.settings.own[String(k)] : null);
 /** Strategies opened only with their own size and exits, never with the general ones. */
 const NEEDS_OWN = new Set(['oscillator']);
@@ -221,7 +221,8 @@ function noteStrategy(key) {
 /** Margin of one trade: a fixed USDT amount (never more than the balance) or a % of the balance. */
 // 2.11.0: the Scalper has its own % of the account (settings.scalperPct; 0 = the general accountPct)
 const pctFor = (s, strategy) => (String(strategy || '') === 'scalper' && Number(s.scalperPct) > 0 ? Number(s.scalperPct) : s.accountPct);
-const ownMargin = (balance, strategy) => balance * (ownOf(strategy).pct / 100);
+// 2.24.0: or its own fixed amount, never more than the balance (PunkChainer, 2027-01-01: "una cantidad fija al bot del oscillator")
+export const ownMargin = (balance, own) => (own.mode === 'usdt' && Number(own.usdt) > 0 ? Math.min(Number(own.usdt), balance) : balance * (own.pct / 100));
 // 2.19.0: and its own fixed amount (settings.size.scalperUsdt; 0 = the general one)
 const usdtFor = (s, strategy) => (String(strategy || '') === 'scalper' && Number(s.size.scalperUsdt) > 0 ? Number(s.size.scalperUsdt) : Number(s.size.usdt) || 0);
 export const marginOf = (s, balance, strategy) => (s.size?.mode === 'usdt' ? Math.min(usdtFor(s, strategy), balance) : balance * (pctFor(s, strategy) / 100));
@@ -477,7 +478,7 @@ async function openTrade(d, s) {
   const account = accountFor(d.strategy);
   const balance = await balanceNow(s, account);
   // Smart Money: its own % of the account it trades on; the others: the user's size (% or fixed USDT)
-  const margin = isPremium(d.strategy) && !d.manual ? balance * (Number(s.smart?.pct ?? 10) / 100) : mineOwn ? ownMargin(balance, d.strategy) : marginOf(s, balance, d.manual ? '' : d.strategy);
+  const margin = isPremium(d.strategy) && !d.manual ? balance * (Number(s.smart?.pct ?? 10) / 100) : mineOwn ? ownMargin(balance, mineOwn) : marginOf(s, balance, d.manual ? '' : d.strategy);
   const qty = floor((margin * lev) / entry, pair.qtyDecimals);
   if (!(qty > 0) || qty < pair.minQty) return log('skip', `${d.pair}: el tamaño (${qty}) es menor que el mínimo de Bitunix (${pair.minQty}). Sube el tamaño por operación.`);
 
